@@ -1,0 +1,1 @@
+CREATE TABLE mcp_usage_days (userKey TEXT NOT NULL, day TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(userKey,day));

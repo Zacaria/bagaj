@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { track } from "./analytics";
+import { countMcpCall, track } from "./analytics";
 import type { Env } from "./index";
 import { instructions } from "./instructions";
 import { getUsage } from "./plans";
@@ -27,7 +27,7 @@ const result = (data: Record<string, unknown>, text = JSON.stringify(data, null,
 });
 export function makeServer(env: Env, userId: string, tool = "other") {
   const server = new McpServer({ name: "bagaj", version: "0.1.0" }, { instructions });
-  // Every tool call writes one `mcp_call` event (tool name, ok/error); arguments are never recorded.
+  // Every tool call writes one `mcp_call` event (tool name, ok/error) and adds 1 to the account's daily D1 counter; arguments are never recorded.
   const register = server.registerTool.bind(server);
   server.registerTool = ((
     name: string,
@@ -45,6 +45,7 @@ export function makeServer(env: Env, userId: string, tool = "other") {
           return res;
         } finally {
           await track(env, "mcp_call", userId, { detail: name, tool, outcome });
+          await countMcpCall(env, userId);
         }
       }) as never,
     )) as typeof server.registerTool;

@@ -38,6 +38,22 @@ export async function userKey(env: Pick<Env, "AUTH_SECRET">, userId: string) {
   );
 }
 
+/**
+ * Adds one MCP tool call (read or write) to the account's daily counter in D1 `mcp_usage_days`.
+ * Row = (userKey, UTC day, calls): the same pseudonymous key as `track`, never the tool arguments.
+ */
+export async function countMcpCall(env: Pick<Env, "AUTH_SECRET" | "DB">, userId: string) {
+  try {
+    await env.DB.prepare(
+      "INSERT INTO mcp_usage_days (userKey, day, calls) VALUES (?, ?, 1) ON CONFLICT(userKey, day) DO UPDATE SET calls = calls + 1",
+    )
+      .bind(await userKey(env, userId), new Date().toISOString().slice(0, 10))
+      .run();
+  } catch {
+    console.error("usage count failed");
+  }
+}
+
 export async function track(
   env: Pick<Env, "AUTH_SECRET" | "EVENTS">,
   event: Event,

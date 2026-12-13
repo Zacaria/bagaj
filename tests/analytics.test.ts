@@ -84,6 +84,10 @@ test("product events: sign-up, AI tool connected, MCP calls and skill saves, pse
   assert.match(key, /^[0-9a-f]{24}$/);
   const raw = JSON.stringify(points);
   for (const leak of [user.id, email, secret, "carol"]) assert.ok(!raw.includes(leak), leak);
+
+  // Reads and writes both count toward the account's day; web saves do not.
+  const days = (await f.DB.prepare("SELECT * FROM mcp_usage_days").all()).results;
+  assert.deepEqual(days, [{ userKey: key, day: new Date().toISOString().slice(0, 10), calls: 3 }]);
 });
 
 test("AI tool families from OAuth client names", () => {
