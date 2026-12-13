@@ -938,6 +938,12 @@ button.plan-link {
 
   color: var(--paper-dim);
 }
+/* Phones: the footer links wrap to the right edge; keep them clear of the feedback button (48px, 16px from the corner). */
+@media (max-width: 760px) {
+  .legal-footer {
+    padding-bottom: 76px;
+  }
+}
 /* Install picker shared by the app and landing. */
 .install-tabs {
   display: flex;
