@@ -31,6 +31,7 @@ import {
   oauthDecisionBody,
   relative,
   type Connection,
+  type Grant,
   type Settings,
   type Skill,
   type SkillSummary,
@@ -330,6 +331,7 @@ function Shell({ children }: { children: ReactNode }) {
             <NavLink to="/skills">Skills</NavLink>
             <NavLink to="/connect">Connect</NavLink>
             <NavLink to="/settings">Settings</NavLink>
+            {user.admin && <NavLink to="/admin">Admin</NavLink>}
           </nav>
           <div className="account">
             <span>{user.email}</span>
@@ -803,6 +805,117 @@ function Connect() {
     </>
   );
 }
+function AdminPage() {
+  const { user } = useContext(Auth);
+  const [grants, setGrants] = useState<Grant[] | null>(null);
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [removed, setRemoved] = useState<string | null>(null);
+  useEffect(() => {
+    if (!user?.admin) return;
+    api
+      .grants()
+      .then((result) => setGrants(result.grants))
+      .catch((e) => setError(message(e)));
+  }, [user?.admin]);
+  useEffect(() => {
+    if (!removed) return;
+    const timer = window.setTimeout(() => setRemoved(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [removed]);
+  if (!user?.admin) return <Navigate to="/skills" replace />;
+  const add = async (value: string) => {
+    setBusy(true);
+    setError("");
+    try {
+      const { grant } = await api.addGrant(value);
+      setGrants((current) =>
+        [grant, ...(current ?? []).filter((item) => item.email !== grant.email)].sort(
+          (a, b) => b.createdAt - a.createdAt,
+        ),
+      );
+      setEmail("");
+      setRemoved(null);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <div className="section-heading">
+        <div>
+          <div className="eyebrow">Admin</div>
+          <h1>Unlimited plan</h1>
+          <p className="muted">These verified addresses have no limit on skills or characters.</p>
+        </div>
+      </div>
+      <Card className="connect-card admin-card">
+        <form
+          className="copy-row"
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            void add(email);
+          }}
+        >
+          <Input
+            type="email"
+            aria-label="Email address"
+            placeholder="Email address"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+          />
+          <Button type="submit" disabled={busy || grants === null}>
+            Add
+          </Button>
+        </form>
+        <ErrorLine error={error} />
+        {removed && (
+          <div className="connection" role="status">
+            <span>{removed} removed</span>
+            <Button variant="secondary" disabled={busy} onClick={() => void add(removed)}>
+              Undo
+            </Button>
+          </div>
+        )}
+        {grants === null && !error && <p className="muted">Loading…</p>}
+        {grants?.length === 0 && <p className="muted">No address yet.</p>}
+        {grants?.map((grant) => (
+          <div className="connection" key={grant.email}>
+            <div>
+              <strong>{grant.email}</strong>
+              <p className="meta">Added {relative(grant.createdAt)}</p>
+            </div>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError("");
+                try {
+                  await api.removeGrant(grant.email);
+                  setGrants(
+                    (current) => current?.filter((item) => item.email !== grant.email) ?? null,
+                  );
+                  setRemoved(grant.email);
+                } catch (e) {
+                  setError(message(e));
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Remove
+            </Button>
+          </div>
+        ))}
+      </Card>
+    </>
+  );
+}
 function SettingsPage() {
   const { user } = useContext(Auth);
   const receiptKey = `bagaj-withdrawal-${user?.id}`;
@@ -926,9 +1039,11 @@ function SettingsPage() {
             <p>
               {usage.plan === "free"
                 ? "Free plan"
-                : usage.billing.cancelAtPeriodEnd
-                  ? `Plus ends on ${date(usage.billing.currentPeriodEnd)}`
-                  : `Plus plan · renews on ${date(usage.billing.currentPeriodEnd)}`}
+                : usage.plan === "unlimited"
+                  ? "Unlimited plan · no limit on skills or characters"
+                  : usage.billing.cancelAtPeriodEnd
+                    ? `Plus ends on ${date(usage.billing.currentPeriodEnd)}`
+                    : `Plus plan · renews on ${date(usage.billing.currentPeriodEnd)}`}
             </p>
             <div className="plan-usage">
               {(["skills", "characters"] as const).map((key) => (
@@ -937,14 +1052,18 @@ function SettingsPage() {
                     <span>{key === "skills" ? "Skills" : "Characters"}</span>
                     <span>
                       {usage[key].toLocaleString("en-US")} /{" "}
-                      {usage.limits[key].toLocaleString("en-US")}
+                      {usage.limits[key]?.toLocaleString("en-US") ?? "Unlimited"}
                     </span>
                   </div>
-                  <div className="plan-bar">
-                    <div
-                      style={{ width: `${Math.min(100, (usage[key] / usage.limits[key]) * 100)}%` }}
-                    />
-                  </div>
+                  {usage.limits[key] !== null && (
+                    <div className="plan-bar">
+                      <div
+                        style={{
+                          width: `${Math.min(100, (usage[key] / usage.limits[key]) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -953,6 +1072,7 @@ function SettingsPage() {
           <p className="muted">Loading plan…</p>
         )}
         {usage &&
+          usage.plan !== "unlimited" &&
           (usage.plan === "free" ? (
             usage.billing.enabled ? (
               <>
@@ -1249,6 +1369,14 @@ export function App() {
           element={
             <Shell>
               <SettingsPage />
+            </Shell>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <Shell>
+              <AdminPage />
             </Shell>
           }
         />

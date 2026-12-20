@@ -16,6 +16,8 @@ export type Env = {
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   PLUS_TESTERS?: string;
+  /** Comma-separated verified administrators. */
+  ADMIN_EMAILS?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   OPENAI_APPS_CHALLENGE?: string;

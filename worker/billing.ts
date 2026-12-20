@@ -1,17 +1,15 @@
 import type { Env } from "./index";
 import { DomainError } from "./skills";
-import { getUsage } from "./plans";
+import { emailList, getUsage, planFor, type Plan } from "./plans";
 
 const fortnight = 14 * 86400_000;
 const active = (status: string) => ["active", "trialing", "past_due"].includes(status);
 export const billingEnabled = (env: Env) => !!(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET);
-export function canCheckout(env: Env, user: { email: string; emailVerified: boolean }) {
-  const testers = (env.PLUS_TESTERS ?? "")
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
+export function canCheckout(env: Env, user: { email: string; emailVerified: boolean }, plan: Plan) {
+  const testers = emailList(env.PLUS_TESTERS);
   return (
     billingEnabled(env) &&
+    plan !== "unlimited" &&
     (!testers.length || (user.emailVerified === true && testers.includes(user.email.toLowerCase())))
   );
 }
@@ -50,10 +48,11 @@ export async function billingUsage(
   user: { id: string; email: string; emailVerified: boolean },
 ) {
   const row = await subscriptionFor(env.DB, user.id);
+  const usage = await getUsage(env.DB, user.id);
   return {
-    ...(await getUsage(env.DB, user.id)),
+    ...usage,
     billing: {
-      enabled: canCheckout(env, user),
+      enabled: canCheckout(env, user, usage.plan),
       status: row?.status ?? null,
       currentPeriodEnd: row?.currentPeriodEnd ?? null,
       cancelAtPeriodEnd: row ? !!row.cancelAtPeriodEnd : null,
@@ -222,7 +221,7 @@ export async function billingAction(
   if (!billingEnabled(env)) throw unavailable();
   const row = await subscriptionFor(env.DB, user.id);
   if (action === "checkout") {
-    if (!canCheckout(env, user)) throw unavailable();
+    if (!canCheckout(env, user, await planFor(env.DB, user.id))) throw unavailable();
     if (row && active(row.status))
       throw new DomainError(409, "already_plus", "You already have Plus.");
     const session = await stripe<{ url: string }>(

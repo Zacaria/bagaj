@@ -68,9 +68,14 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
     .split("**Base vs")[0];
   assert.match(building, /titled exactly `## AI patterns to avoid`/);
   // Measured in evals/harbor: without these, harnesses dropped the sign-off and stored a client's name.
-  assert.match(building, /exact greeting, way of addressing readers and sign-off, a few words each/);
+  assert.match(
+    building,
+    /exact greeting, way of addressing readers and sign-off, a few words each/,
+  );
   assert.match(building, /Never write personal data anywhere in a skill, examples included/);
-  const channels = init.result.instructions.split("**Base vs channel skills.**")[1].split("**Feedback.**")[0];
+  const channels = init.result.instructions
+    .split("**Base vs channel skills.**")[1]
+    .split("**Feedback.**")[0];
   assert.match(channels, /`my-voice` stays unchanged/);
   for (const habit of [/not X but Y/, /lists of three/, /em dash/, /hedging/, /closing question/])
     assert.match(building, habit);
@@ -81,7 +86,10 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
   // Copilot CLI only shows tool descriptions to its model: the read-before-writing rule and the
   // literal greeting must live there too (evals/harbor, pass 2).
   const described = Object.fromEntries(tools.map((tool: any) => [tool.name, tool.description]));
-  assert.match(described.list_skills, /^Call it first whenever you write, rewrite or edit any text/);
+  assert.match(
+    described.list_skills,
+    /^Call it first whenever you write, rewrite or edit any text/,
+  );
   assert.match(described.get_skill, /Read `my-voice`.*before writing or rewriting any text/);
   assert.match(described.save_skill, /word for word.*even an informal or lowercase one/);
   assert.match(described.save_skill, /lasting preference.*read the skill, add the rule, save it/);

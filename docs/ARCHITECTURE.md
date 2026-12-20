@@ -49,7 +49,7 @@ A skill is one Agent Skills `SKILL.md` text (agentskills.io): YAML front matter 
 
 - `name`: lowercase letters, digits and single hyphens, 1–64 chars, must equal the skill name the caller saves under.
 - `description`: 1–1024 chars, says when to use the skill.
-- Whole text ≤ 64 KB per skill. Current versions count toward the [plan limits](../worker/plans.ts): Free 25 skills and 150,000 characters (Unicode code points); Plus 100 skills and 1,000,000. Version history is free. A save past a limit answers 409 `limit_reached` with a message naming the limit and linking to https://bagaj.io/settings#plan in the web UI; a save that does not grow a skill is always accepted. Usage: `GET /api/usage` (`{ plan, skills, characters, limits }`) and the `usage` field of MCP `list_skills`.
+- Whole text ≤ 64 KB per skill. Current versions count toward the [plan limits](../worker/plans.ts): Free 25 skills and 150,000 characters (Unicode code points); Plus 100 skills and 1,000,000; Unlimited (accounts with a verified email in the D1 `plan_grants` table, case-insensitive) has no limit and is never offered checkout. Verified addresses in the comma-separated `ADMIN_EMAILS` Worker secret can manage grants from `/admin`. Version history is free. A save past a limit answers 409 `limit_reached` with a message naming the limit and linking to https://bagaj.io/settings#plan in the web UI; a save that does not grow a skill is always accepted. Usage: `GET /api/usage` (`{ plan, skills, characters, limits }`, `plan` is `free`, `plus` or `unlimited`; an unlimited plan has `limits: { skills: null, characters: null }`) and the `usage` field of MCP `list_skills`.
 - The base voice skill is `my-voice`. Channel skills are `my-voice-<channel>` (e.g. `my-voice-linkedin-post`, `my-voice-client-email`).
 
 Saving: identical text → no new version (`changed: false`). Otherwise version + 1, and the response carries a unified diff (`diff` package, `createTwoFilesPatch`, file names `<name>/SKILL.md` with `v<old>` / `v<new>` headers, version 1 diffs against an empty text).
@@ -66,6 +66,9 @@ Saving: identical text → no new version (`changed: false`). Otherwise version 
 | GET | `/api/skills/:name/versions` | | `{ versions: [{ version, source, note, createdAt }] }` (newest first) |
 | GET | `/api/skills/:name/versions/:version` | | `{ version: { version, content, source, note, createdAt, diff } }` (`diff` against the previous version) |
 | GET | `/api/usage` | | `{ plan, skills, characters, limits: { skills, characters } }` |
+| GET | `/api/admin/grants` | verified admin only | `{ grants: [{ email, createdAt }] }`, newest first |
+| POST | `/api/admin/grants` | verified admin only; `{ email }` | `{ grant: { email, createdAt } }` |
+| DELETE | `/api/admin/grants/:email` | verified admin only | `{ ok: true }` |
 | GET | `/api/settings` | | `{ updateMode, excerpts }` |
 | PUT | `/api/settings` | `{ updateMode?, excerpts? }` | `{ updateMode, excerpts }` |
 | GET | `/api/oauth/request?<authorize params>` | | `{ clientName, redirectUri }` or 400 `{ error }` |

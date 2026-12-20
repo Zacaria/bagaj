@@ -817,6 +817,19 @@ button.plan-link {
 .switch-thumb[data-state="checked"] {
   transform: translateX(21px);
 }
+.admin-card .button,
+.admin-card .input {
+  min-height: 44px;
+  min-width: 44px;
+}
+.admin-card .connection > div,
+.admin-card .connection > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin-card .connection .button {
+  flex: none;
+}
 .connection {
   padding: 20px 0;
   border-bottom: 1px solid var(--line);

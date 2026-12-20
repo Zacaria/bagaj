@@ -1,0 +1,1 @@
+CREATE TABLE plan_grants (email TEXT PRIMARY KEY NOT NULL, createdAt INTEGER NOT NULL);

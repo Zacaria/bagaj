@@ -1,4 +1,5 @@
-export type User = { id: string; email: string; name: string };
+export type User = { id: string; email: string; name: string; admin?: boolean };
+export type Grant = { email: string; createdAt: number };
 export type Skill = {
   name: string;
   description: string;
@@ -16,10 +17,11 @@ export type VersionSummary = {
 export type Version = VersionSummary & { content: string; diff: string };
 export type Settings = { updateMode: "auto" | "confirm"; excerpts: boolean };
 export type Usage = {
-  plan: "free" | "plus";
+  plan: "free" | "plus" | "unlimited";
   skills: number;
   characters: number;
-  limits: { skills: number; characters: number };
+  /** null = no limit (unlimited plan). */
+  limits: { skills: number | null; characters: number | null };
   billing: {
     enabled: boolean;
     status: string | null;
@@ -94,6 +96,10 @@ async function request<T>(
 const skillPath = (name: string) => `/api/skills/${encodeURIComponent(name)}`;
 export const api = {
   me: () => request<{ user: User }>("/api/me"),
+  grants: () => request<{ grants: Grant[] }>("/api/admin/grants"),
+  addGrant: (email: string) => request<{ grant: Grant }>("/api/admin/grants", "POST", { email }),
+  removeGrant: (email: string) =>
+    request<{ ok: true }>(`/api/admin/grants/${encodeURIComponent(email)}`, "DELETE"),
   authProviders: () => request<{ google: boolean }>("/api/auth-providers"),
   googleSignIn: async (callbackURL: string, errorCallbackURL: string) => {
     const data = await request<{ url: string }>("/api/auth/sign-in/social", "POST", {

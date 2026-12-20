@@ -1,5 +1,6 @@
 import type { Env } from "./index";
 import { track } from "./analytics";
+import { addGrant, isAdmin, listGrants, removeGrant } from "./admin";
 import { billingAction, billingUsage } from "./billing";
 import { consent, validateRequest } from "./oauth";
 import {
@@ -30,7 +31,19 @@ export async function handleApi(
       path = url.pathname,
       method = request.method;
     if (path === "/api/me" && method === "GET")
-      return Response.json({ user: { id: user.id, email: user.email, name: user.name } });
+      return Response.json({
+        user: { id: user.id, email: user.email, name: user.name, admin: isAdmin(env, user) },
+      });
+    const grant = path.match(/^\/api\/admin\/grants\/([^/]+)$/);
+    if (
+      (path === "/api/admin/grants" && (method === "GET" || method === "POST")) ||
+      (grant && method === "DELETE")
+    ) {
+      if (!isAdmin(env, user)) throw new DomainError(403, "forbidden", "Forbidden.");
+      if (grant) return Response.json(await removeGrant(env.DB, decodeURIComponent(grant[1])));
+      if (method === "GET") return Response.json(await listGrants(env.DB));
+      return Response.json(await addGrant(env.DB, (await objectBody(request)).email));
+    }
     if (path === "/api/usage" && method === "GET")
       return Response.json(await billingUsage(env, user));
     if (path.startsWith("/api/billing/") && method === "POST")

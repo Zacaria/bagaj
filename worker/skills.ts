@@ -124,7 +124,11 @@ export async function saveSkill(
         diff: "",
       };
     const plan = await planFor(db, userId),
-      limits = PLANS[plan],
+      // D1 cannot bind Infinity: the unlimited plan binds a bound no account reaches.
+      limits = {
+        skills: Math.min(PLANS[plan].skills, Number.MAX_SAFE_INTEGER),
+        characters: Math.min(PLANS[plan].characters, Number.MAX_SAFE_INTEGER),
+      },
       length = [...parsed.content].length;
     const now = Date.now(),
       id = old?.id ?? crypto.randomUUID(),
