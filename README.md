@@ -1,67 +1,69 @@
+<div align="center">
+
+<img src="docs/img/hero.png" alt="Bagaj: a « my voice » skill, versioned and served to every AI you use" width="100%">
+
 # Bagaj
 
-Your writing voice, in every AI you use. Bagaj keeps a « my voice » skill (Agent Skills `SKILL.md`) and hands it to Claude, ChatGPT or Gemini through a remote MCP connector. Your AI writes; Bagaj stores, versions and serves the skill.
+**Your writing voice, in every AI you use.**
 
-- Site: https://bagaj.io
-- Connector URL: https://bagaj.io/mcp (the old https://backpack.chtatar-zacaria.workers.dev/mcp keeps working)
-- Product decisions: [`IDEA.md`](IDEA.md). Architecture and API: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Bagaj keeps a « my voice » skill (Agent Skills `SKILL.md`) and hands it to Claude, ChatGPT or Gemini through a remote MCP connector. Your AI writes; Bagaj stores, versions and serves the skill.
+
+[![Site](https://img.shields.io/badge/site-bagaj.io-8fc39d?labelColor=0b0d0b)](https://bagaj.io)
+[![Remote MCP](https://img.shields.io/badge/remote_MCP-bagaj.io%2Fmcp-8fc39d?labelColor=0b0d0b)](https://bagaj.io/connect)
+[![Runs on Cloudflare](https://img.shields.io/badge/runs_on-Cloudflare_Workers_%2B_D1-ff6b35?labelColor=0b0d0b)](docs/ARCHITECTURE.md)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-f1ecdf?labelColor=0b0d0b)](LICENSE)
+
+[Install](#install) · [Features](#features) · [Self-host](docs/self-host.md) · [Architecture and API](docs/ARCHITECTURE.md) · [Product decisions](IDEA.md)
+
+</div>
+
+## Install
+
+Add this connector URL to your AI:
+
+```
+https://bagaj.io/mcp
+```
+
+Sign in when your AI asks, then give it a few of your texts and say « learn my voice ». [bagaj.io/connect](https://bagaj.io/connect) walks you through Claude, Claude Code, Codex, ChatGPT, Gemini CLI and GitHub Copilot, and gives a prompt a coding agent can run to add Bagaj by itself. The old address `https://backpack.chtatar-zacaria.workers.dev/mcp` keeps working.
+
+## Features
+
+<img src="docs/img/demo.gif" alt="Copying the connector URL, opening a skill and reading the change the AI just saved" width="100%">
+
+### Your AI writes the skill, Bagaj keeps it
+
+Your AI drafts your « my voice » skill in plain Markdown from your own texts and saves it to Bagaj. Every AI you connect loads the same skills, so a reply written in Claude and a post written in ChatGPT sound like the same person.
+
+<img src="docs/img/feature-skills.png" alt="Skills page listing my-voice, my-voice-client-email and my-voice-newsletter" width="100%">
+
+### Every change is a version you can read
+
+Correct your AI once (« sign my client emails Maya · Atelier Terre ») and it updates the skill. Each save becomes a version with its note and a line-by-line diff of what changed.
+
+<img src="docs/img/feature-history.png" alt="History tab showing version 2 of my-voice-client-email with the new sign-off as a diff" width="100%">
+
+### One URL for every AI
+
+Copy the connector URL, or paste the setup prompt into a coding agent. Skills follow the open Agent Skills format, so they are never locked to one AI.
+
+<img src="docs/img/feature-connect.png" alt="Connect page with the connector URL https://bagaj.io/mcp and the setup prompt" width="100%">
+
+### You decide what your AI may save
+
+Let your AI save feedback and show you the change, or ask you first. Short verbatim excerpts from your texts stay off until you allow them, and any connected app can be disconnected. Skills are stored encrypted at rest and sent only to the AI you connect; your data is never used for training.
+
+<img src="docs/img/feature-settings.png" alt="Settings page with plan usage, update mode, verbatim excerpts switch and connected apps" width="100%">
+
+<sub>All visuals use a fictional account (Maya, a ceramics studio) on a local demo server, not real user data. The change in the history was saved by a real Claude Code session through the MCP connector.</sub>
 
 ## Objective
 
 By 31 January 2027, 10 people each have a « my voice » skill and have used it on at least 3 real texts.
 
-## Develop
+## Self-host and develop
 
-```sh
-npm install
-printf 'AUTH_SECRET=%s\n' "$(openssl rand -base64 48)" > .dev.vars
-npm run db:migrate:local
-npm run worker:dev        # http://localhost:8787
-npm run dev               # Vite UI on :5173, proxies the API to :8787
-npm test && npm run typecheck
-```
-
-## Self-host
-
-Bagaj runs on one Cloudflare Worker with a D1 database. The free Workers plan is enough to start.
-
-1. Install Node.js 22.12 or later, then get the code:
-
-   ```sh
-   git clone https://github.com/Zacaria/bagaj.git && cd bagaj
-   npm install
-   npx wrangler login
-   ```
-
-2. Create the database and copy the `database_id` it prints into `wrangler.jsonc` (`d1_databases[0].database_id`):
-
-   ```sh
-   npx wrangler d1 create bagaj
-   ```
-
-3. Edit `wrangler.jsonc` for your address:
-   - `name`: your Worker name.
-   - `routes`: your own domain (it must be a zone on your Cloudflare account), or delete the line to serve from `https://<name>.<your-subdomain>.workers.dev`.
-   - `vars.APP_ORIGIN`: the exact address people will open, without a trailing slash. Delete `vars.ALT_ORIGINS`.
-
-4. Remove the Cloudflare Web Analytics tag from `index.html` and `vite.config.ts` (it reports to bagaj.io's analytics), or put your own beacon token in both.
-
-5. Set the session secret, then deploy:
-
-   ```sh
-   openssl rand -base64 48 | npx wrangler secret put AUTH_SECRET
-   npm run deploy            # build, apply D1 migrations, wrangler deploy
-   ```
-
-Open your `APP_ORIGIN`, create an account, and add `<APP_ORIGIN>/mcp` as a connector in Claude, ChatGPT or Gemini.
-
-Optional Worker secrets:
-
-- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` enable Google sign-in when both are set. Register `<APP_ORIGIN>/api/auth/callback/google` as a redirect URI with Google.
-- `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` enable the paid Plus plan. Without them Plus checkout is unavailable; free and granted Unlimited limits are in `worker/plans.ts`.
-- `ADMIN_EMAILS`: comma-separated verified addresses (case-insensitive) that see the `/admin` page, where they can add or remove addresses on the Unlimited plan, stored in the D1 `plan_grants` table. A granted address counts only once verified (for example via Google sign-in); these accounts are never offered Plus.
-
-To deploy from CI instead of `wrangler login`, use a Cloudflare token with Workers Scripts Write, D1 Write and Account Settings Read (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`).
+Bagaj runs on one Cloudflare Worker with a D1 database; the free Workers plan is enough to start. [docs/self-host.md](docs/self-host.md) covers local development, deploying your own copy, the optional secrets (Google sign-in, Stripe, admin grants) and CI deploys.
 
 ## Licence
 
