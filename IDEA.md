@@ -35,6 +35,8 @@ Stack is Node / React
 15. **Two directions: teams, then agents.** Teams share skills between colleagues. Agents group the skills that run a whole functional domain, possibly with an image and a personality. Their exact shape is still open.
 16. **Any kind of skill, not only writing.** The voice was the first use case and the launch message. The product, its MCP texts and its communication must now cover every type of skill.
 17. **The team problem to solve** (seen in client teams). Skills are shared through a Git repository. Non-technical colleagues do not know Git, so each builds a skill for themselves, uses it for about three weeks, then pushes it as is. The shared skills end up inconsistent, too personal and never generalised, and nobody cleans them up. Bagaj must therefore do the cleaning, not only the sharing.
+18. **A person approves every change to a team skill.** Personal corrections stay personal. Sharing is a deliberate step: the contributor's own AI cleans the skill, compares it with the team's skills and proposes a change in plain sentences. It reaches colleagues only once someone approves it. Reason: the general level of mastery is too low to publish without a check.
+19. **Bagaj goes and finds the approver**, instead of leaving a queue nobody opens. How it picks and reaches that person is proposed, not settled: the skill's owner, or the team's creator for a new skill; by email and in the approver's own AI chat; passed to another colleague after 3 days without an answer.
 
 ## Roadmap (not validated, no work started)
 
