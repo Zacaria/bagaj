@@ -30,6 +30,12 @@ Stack is Node / React
 13. **Plans.** Free for personal use: 25 skills and 150,000 characters. Plus at €4/month: 100 skills and 1,000,000 characters. Business: « Let's talk », under a separate agreement. Only the current version of each skill counts; history is free. The voice is only the first use case: a user who really adopts Bagaj is expected to hold about 10 skills.
 14. **Open source + hosted offer (8 December 2026).** The code is published under AGPL-3.0; anyone may self-host it. bagaj.io remains the hosted offer. A commercial licence is sold to companies that do not want the AGPL obligations. Contributions require a contributor agreement so dual licensing stays possible.
 
+## Decisions (grill, 24 December 2026)
+
+15. **Two directions: teams, then agents.** Teams share skills between colleagues. Agents group the skills that run a whole functional domain, possibly with an image and a personality. Their exact shape is still open.
+16. **Any kind of skill, not only writing.** The voice was the first use case and the launch message. The product, its MCP texts and its communication must now cover every type of skill.
+17. **The team problem to solve** (seen in client teams). Skills are shared through a Git repository. Non-technical colleagues do not know Git, so each builds a skill for themselves, uses it for about three weeks, then pushes it as is. The shared skills end up inconsistent, too personal and never generalised, and nobody cleans them up. Bagaj must therefore do the cleaning, not only the sharing.
+
 ## Roadmap (not validated, no work started)
 
 - **Open core for Business:** team features (shared brand voice, SSO, admin) in an `ee/` folder under a commercial licence, built when a real team asks for them.
