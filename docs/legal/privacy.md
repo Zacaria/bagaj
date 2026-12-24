@@ -1,6 +1,6 @@
 # Bagaj privacy policy
 
-Last updated: 2 December 2026
+Last updated: 24 December 2026
 
 Bagaj is published by HaveSomeCode. It stores the skills your AI agent uses, such as a "my voice" skill that describes how you write, and serves them back to your agent through MCP. This page explains what we keep, where it goes, how long we keep it and how to have it removed.
 
@@ -9,7 +9,7 @@ Bagaj is published by HaveSomeCode. It stores the skills your AI agent uses, suc
 - **Your account details:** the email address and the name you gave when you signed up. We use them to sign you in and to contact you about your account. We need both to create an account.
 - **Google sign-in.** If you choose "Continue with Google", Google sends us your name, your email address and your profile picture. We store them in your account.
 - **Your skills.** Each skill is a Markdown file, with its version history.
-- **Your settings**, for example whether skill updates apply automatically and whether verbatim excerpts are allowed.
+- **Your settings**, for example whether skill updates apply automatically and whether verbatim excerpts are allowed. We also keep how often your AI offers to clean up your skills, the date of its last offer and the date of your last clean-up.
 - **Sign-in sessions.** For each session we record the IP address and the browser user agent it was opened from. We use them to keep you signed in and to protect your account.
 - **Connected AI apps.** For each app you connect to Bagaj (Claude, ChatGPT or another), we keep the app name, the date it was connected and the date it was last used. We also keep the access tokens that let the app reach your skills, stored in hashed form.
 - **Your Plus subscription.** If you subscribe, we keep your Stripe customer and subscription identifiers, the status of the subscription, the date it started and the date your paid period ends. You enter your card details on Stripe's payment page, and they never reach us.

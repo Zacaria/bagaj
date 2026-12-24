@@ -254,12 +254,58 @@ export async function getVersion(db: D1Database, userId: string, name: string, v
     diff: patch(name, previous?.content ?? "", current.content, version - 1, version),
   };
 }
+export async function getCleanup(db: D1Database, userId: string) {
+  const settings = await db
+    .prepare("SELECT cleanupFrequency,cleanupDoneAt,cleanupOfferedAt FROM settings WHERE userId=?")
+    .bind(userId)
+    .first<{
+      cleanupFrequency: string;
+      cleanupDoneAt: number | null;
+      cleanupOfferedAt: number | null;
+    }>();
+  const now = Date.now(),
+    day = 86400000;
+  if (
+    settings?.cleanupFrequency === "off" ||
+    (settings?.cleanupOfferedAt != null && now - settings.cleanupOfferedAt < 7 * day)
+  )
+    return { due: false as const };
+  const oldest = await db
+    .prepare("SELECT MIN(createdAt) oldest FROM skills WHERE userId=?")
+    .bind(userId)
+    .first<{ oldest: number | null }>();
+  if (oldest?.oldest == null) return { due: false as const };
+  const rows = await db
+    .prepare(
+      "SELECT s.name,COUNT(*) corrections FROM skills s JOIN skill_versions v ON v.skillId=s.id WHERE s.userId=? AND v.version>1 AND (? IS NULL OR v.createdAt>?) GROUP BY s.id,s.name ORDER BY corrections DESC,s.name ASC",
+    )
+    .bind(userId, settings?.cleanupDoneAt ?? null, settings?.cleanupDoneAt ?? null)
+    .all<{ name: string; corrections: number }>();
+  const corrections = rows.results.reduce((sum, row) => sum + row.corrections, 0);
+  const period = settings?.cleanupFrequency === "weekly" ? 7 : 30;
+  if (corrections < 10 && now - (settings?.cleanupDoneAt ?? oldest.oldest) < period * day)
+    return { due: false as const };
+  return { due: true as const, corrections, mostChanged: rows.results.slice(0, 3) };
+}
+export async function recordCleanup(db: D1Database, userId: string, step: "offer" | "done") {
+  const column = step === "offer" ? "cleanupOfferedAt" : "cleanupDoneAt";
+  await db
+    .prepare(
+      `INSERT INTO settings(userId,${column}) VALUES(?,?) ON CONFLICT(userId) DO UPDATE SET ${column}=excluded.${column}`,
+    )
+    .bind(userId, Date.now())
+    .run();
+}
 export async function getSettings(db: D1Database, userId: string) {
   const row = await db
-    .prepare("SELECT updateMode,excerpts FROM settings WHERE userId=?")
+    .prepare("SELECT updateMode,excerpts,cleanupFrequency FROM settings WHERE userId=?")
     .bind(userId)
-    .first<{ updateMode: string; excerpts: number }>();
-  return { updateMode: row?.updateMode ?? "auto", excerpts: Boolean(row?.excerpts) };
+    .first<{ updateMode: string; excerpts: number; cleanupFrequency: string }>();
+  return {
+    updateMode: row?.updateMode ?? "auto",
+    excerpts: Boolean(row?.excerpts),
+    cleanupFrequency: row?.cleanupFrequency ?? "monthly",
+  };
 }
 export async function updateSettings(
   db: D1Database,
@@ -270,14 +316,20 @@ export async function updateSettings(
     return bad("Invalid update mode.");
   if (data.excerpts !== undefined && typeof data.excerpts !== "boolean")
     return bad("Excerpts must be a boolean.");
+  if (
+    data.cleanupFrequency !== undefined &&
+    !["off", "weekly", "monthly"].includes(data.cleanupFrequency as string)
+  )
+    return bad("Invalid clean-up frequency.");
   const old = await getSettings(db, userId),
     mode = data.updateMode ?? old.updateMode,
-    excerpts = data.excerpts ?? old.excerpts;
+    excerpts = data.excerpts ?? old.excerpts,
+    frequency = data.cleanupFrequency ?? old.cleanupFrequency;
   await db
     .prepare(
-      "INSERT INTO settings(userId,updateMode,excerpts) VALUES(?,?,?) ON CONFLICT(userId) DO UPDATE SET updateMode=excluded.updateMode,excerpts=excluded.excerpts",
+      "INSERT INTO settings(userId,updateMode,excerpts,cleanupFrequency) VALUES(?,?,?,?) ON CONFLICT(userId) DO UPDATE SET updateMode=excluded.updateMode,excerpts=excluded.excerpts,cleanupFrequency=excluded.cleanupFrequency",
     )
-    .bind(userId, mode, excerpts ? 1 : 0)
+    .bind(userId, mode, excerpts ? 1 : 0, frequency)
     .run();
   return getSettings(db, userId);
 }

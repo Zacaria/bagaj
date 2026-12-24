@@ -1,6 +1,6 @@
 # Politique de confidentialité de Bagaj
 
-Dernière mise à jour : 2 décembre 2026
+Dernière mise à jour : 24 décembre 2026
 
 Bagaj est édité par HaveSomeCode. Il conserve les compétences (skills) que votre agent IA utilise, par exemple une compétence « ma voix » qui décrit votre façon d'écrire, et les lui renvoie via MCP. Cette page explique ce que nous gardons, où cela va, combien de temps nous le gardons et comment le faire supprimer.
 
@@ -9,7 +9,7 @@ Bagaj est édité par HaveSomeCode. Il conserve les compétences (skills) que vo
 - **Les informations de votre compte :** l'adresse e-mail et le nom que vous avez donnés à l'inscription. Nous les utilisons pour vous connecter et pour vous écrire au sujet de votre compte. Il nous faut les deux pour créer un compte.
 - **La connexion Google.** Si vous choisissez « Continuer avec Google », Google nous transmet votre nom, votre adresse e-mail et votre photo de profil. Nous les enregistrons dans votre compte.
 - **Vos compétences.** Chaque compétence est un fichier Markdown, avec son historique de versions.
-- **Vos réglages**, par exemple si les mises à jour des compétences s'appliquent automatiquement et si les citations mot pour mot sont autorisées.
+- **Vos réglages**, par exemple si les mises à jour des compétences s'appliquent automatiquement et si les citations mot pour mot sont autorisées. Nous gardons aussi la fréquence à laquelle votre IA propose un ménage de vos compétences, la date de sa dernière proposition et celle de votre dernier ménage.
 - **Les sessions de connexion.** Pour chaque session, nous enregistrons l'adresse IP et le user agent du navigateur d'où elle a été ouverte. Nous les utilisons pour vous garder connecté et protéger votre compte.
 - **Les applications d'IA connectées.** Pour chaque application que vous connectez à Bagaj (Claude, ChatGPT ou autre), nous gardons son nom, la date de connexion et la date de dernière utilisation. Nous gardons aussi les jetons d'accès qui lui permettent d'atteindre vos compétences, sous forme hachée.
 - **Votre abonnement Plus.** Si vous vous abonnez, nous gardons vos identifiants client et abonnement Stripe, l'état de l'abonnement, sa date de début et la date de fin de la période payée. Vous saisissez votre carte bancaire sur la page de paiement de Stripe, et ses données ne nous parviennent jamais.

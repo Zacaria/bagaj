@@ -61,18 +61,20 @@ if (fresh) {
   ]);
   for (const skill of seed.skills ?? []) {
     const id = `seed-${skill.name}`,
-      description = skill.content.match(/^description:\s*(.*)$/m)[1].trim();
+      description = skill.content.match(/^description:\s*(.*)$/m)[1].trim(),
+      created = now - (skill.createdDaysAgo ?? 0) * 864e5,
+      versions = [...(skill.versions ?? []), skill.content];
     await db.batch([
       db
         .prepare(
-          "INSERT INTO skills(id,userId,name,description,content,version,createdAt,updatedAt) VALUES(?,?,?,?,?,1,?,?)",
+          "INSERT INTO skills(id,userId,name,description,content,version,createdAt,updatedAt) VALUES(?,?,?,?,?,?,?,?)",
         )
-        .bind(id, user, skill.name, description, skill.content, now, now),
-      db
+        .bind(id, user, skill.name, description, skill.content, versions.length, created, created),
+      ...versions.map((content, i) => db
         .prepare(
-          "INSERT INTO skill_versions(skillId,version,content,source,note,createdAt) VALUES(?,1,?,'web',NULL,?)",
+          "INSERT INTO skill_versions(skillId,version,content,source,note,createdAt) VALUES(?,?,?,'web',NULL,?)",
         )
-        .bind(id, skill.content, now),
+        .bind(id, i + 1, content, created)),
     ]);
   }
   appendFileSync(`${STATE}/seeded`, new Date(now).toISOString());

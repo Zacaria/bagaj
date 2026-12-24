@@ -46,12 +46,13 @@ test("skills version history, isolation, validation and settings", async (t) => 
   assert.deepEqual(await (await f.call("/api/settings", "GET", undefined, a)).json(), {
     updateMode: "auto",
     excerpts: false,
+    cleanupFrequency: "monthly",
   });
   assert.deepEqual(
     await (
       await f.call("/api/settings", "PUT", { updateMode: "confirm", excerpts: true }, a)
     ).json(),
-    { updateMode: "confirm", excerpts: true },
+    { updateMode: "confirm", excerpts: true, cleanupFrequency: "monthly" },
   );
   const attack = await f.call("/api/settings", "PUT", { excerpts: false }, a, {
     origin: "https://evil.example",

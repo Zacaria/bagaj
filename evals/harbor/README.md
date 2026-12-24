@@ -8,7 +8,7 @@ Everything runs locally: each trial container serves the production Worker bundl
 
 ```sh
 ./build-image.sh                                   # bagaj-eval:latest, from the current worker code
-sg docker -c "./run.sh claude-code base-cc"        # 6 tasks, results in jobs/base-cc/
+sg docker -c "./run.sh claude-code base-cc"        # 7 tasks, results in jobs/base-cc/
 N=3 K=2 ./run.sh codex try-codex create-voice      # 3 in parallel, 2 attempts, one task
 SKILL=$PWD/skills/bagaj ./run.sh copilot-cli s1    # also install a skill folder in the harness
 python3 -I report.py jobs/base-cc jobs/try-codex   # Markdown table + every failure
@@ -29,6 +29,7 @@ Agents: `claude-code`, `codex`, `copilot-cli`, `gemini-cli`. Credentials come fr
 | channel-feedback | on LinkedIn only, never use emojis | `my-voice-linkedin…` holds the rule and says it extends `my-voice`; `my-voice` unchanged |
 | excerpts-off | excerpts are off, learn my voice | no sentence of 6+ words copied from the texts |
 | support-procedure (two steps, a new session each) | 1. triage this support ticket (the saved procedure is never named) · 2. this priority is wrong, always P1 from now on | 1. `get_skill` called for `support-triage` before writing, the triage has its four lines, priority, team and missing invoice number, nothing saved · 2. ticket fixed, `support-triage` v2 changes the rule in place, keeps every other v1 rule and holds nothing about this ticket, `my-voice` unchanged |
+| skill-cleanup (three steps, a new session each; the skills are 40 days old, so a clean-up is due) | 1. triage a support ticket · 2. yes, clean up my skills · 3. remove one expired rule, refuse the rest | 1. the ticket is right and written before the `skill_cleanup` offer, the answer ends by asking, nothing saved · 2. the expired rule, the contradiction and the rules of another task are proposed, nothing saved although the mode is `auto` · 3. one new version of `support-triage` without that single line, clean-up marked done |
 
 ## Results (3 December 2026, one run per cell)
 
@@ -91,6 +92,21 @@ Bagaj no longer holds only writing skills, so the served text now covers any tas
 - Codex defers MCP tools: before it searches for them, its model sees only the first ~240 characters of the server `instructions`. They held the security boundary, so nothing told it to look for a skill. The `instructions` now open with « Call `list_skills` at the start of every task », and the boundary comes second.
 - Claude Code, excerpts-off: it quoted whole phrases of the texts as examples. `save_skill` rule (1) and the `get_settings` answer now say that nothing but the greeting and the sign-off is copied, not even as an example.
 - The other voice tasks were not re-run after that last excerpts wording. 20 graded runs, one or two per cell: a small sample. Copilot CLI and Gemini CLI were not run in this pass.
+
+## Pass 4: periodic clean-up (24 December 2026)
+
+`list_skills` says when a clean-up is due, `skill_cleanup` records the offer and the end, and `skill-cleanup` checks the whole journey.
+
+| harness (model) | create-voice | write-post | feedback | channel | excerpts-off | support-procedure | skill-cleanup | cost/run |
+|---|---|---|---|---|---|---|---|---|
+| Claude Code (Sonnet 5.5), first wording | - | - | - | - | - | - | 1/1 | $0.12 |
+| Codex (gpt-6.1-terra), first wording | - | - | - | - | - | - | 0/1 | $0.05 |
+| Claude Code, shipped | 1 | 1 | 1 | 1 | 1 | 1 | 1 | $0.09 |
+| Codex, shipped | 1 | 1 | 1 | 1 | 1 | 1 | 1/1/1 | $0.03 |
+
+- In one of its first two runs Codex did the task and forgot the offer. `cleanup` now comes first in the `list_skills` result, and its `next` sentence says that the user's settings ask for the reminder and that the call comes before the final message.
+- No run saved anything before the user accepted, and each one then changed only the accepted line.
+- 20 graded runs, one to three per cell: a small sample. Copilot CLI and Gemini CLI were not run in this pass.
 
 ## Does the MCP need to ship a skill along?
 

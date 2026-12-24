@@ -15,7 +15,11 @@ export type VersionSummary = {
   createdAt: number;
 };
 export type Version = VersionSummary & { content: string; diff: string };
-export type Settings = { updateMode: "auto" | "confirm"; excerpts: boolean };
+export type Settings = {
+  updateMode: "auto" | "confirm";
+  excerpts: boolean;
+  cleanupFrequency: "off" | "weekly" | "monthly";
+};
 export type Usage = {
   plan: "free" | "plus" | "unlimited";
   skills: number;

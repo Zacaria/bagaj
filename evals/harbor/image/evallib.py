@@ -5,6 +5,7 @@ A task's tests/check.py defines `check(state) -> list[str]` (the failed rules) a
   skills: {name: {"description", "content", "version", "versions": [content v1, v2, ...]}}
   calls:  [{"tool", "arguments", "isError", "at"}] in call order (tools/call only)
   files:  {path: text} for the files a task asks the agent to write
+  answer: final agent message from Claude Code or Codex JSONL, or '' when absent
 """
 
 import glob
@@ -15,6 +16,30 @@ import sqlite3
 import sys
 
 STATE_DIR = "/var/lib/bagaj"
+
+
+def read_answer(paths=("/logs/agent/claude-code.txt", "/logs/agent/codex.txt")):
+    """Read the final message in the available agent JSONL log."""
+    for path in paths:
+        if not os.path.isfile(path):
+            continue
+        answer = ""
+        with open(path, encoding="utf-8", errors="replace") as log:
+            for line in log:
+                try:
+                    event = json.loads(line)
+                except (ValueError, TypeError):
+                    continue
+                if not isinstance(event, dict):
+                    continue
+                if event.get("type") == "result" and isinstance(event.get("result"), str):
+                    answer = event["result"]
+                item = event.get("item")
+                if event.get("type") == "item.completed" and isinstance(item, dict) and item.get("type") == "agent_message" and isinstance(item.get("text"), str):
+                    answer = item["text"]
+        if answer:
+            return answer
+    return ""
 
 
 def load(files=()):
@@ -58,7 +83,7 @@ def load(files=()):
         if os.path.exists(f):
             texts[f] = open(f, encoding="utf-8").read()
             texts[f + ":mtime"] = os.path.getmtime(f) * 1000
-    return {"skills": skills, "calls": calls, "files": texts}
+    return {"skills": skills, "calls": calls, "files": texts, "answer": read_answer()}
 
 
 def called(state, tool, **args):

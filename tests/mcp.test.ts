@@ -113,6 +113,10 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
   assert.match(described.get_skill, /Read `my-voice`.*before writing or rewriting any text/);
   assert.match(described.save_skill, /word for word.*even an informal or lowercase one/);
   assert.match(described.save_skill, /lasting preference.*read the skill that covers the task, change or add the rule in place, save it/);
+  assert.match(
+    described.save_skill,
+    /\(6\) during a clean-up \(skill_cleanup\), save only the changes the user accepted, even in auto mode/,
+  );
   const read = {
     readOnlyHint: true,
     destructiveHint: false,
@@ -125,6 +129,7 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
     ["get_skill", "Read a skill", read],
     ["list_skills", "List skills", read],
     ["save_skill", "Save a skill", write],
+    ["skill_cleanup", "Clean up skills", { ...read, readOnlyHint: false }],
   ]);
   const content = (s: string) => `---\nname: my-voice\ndescription: Writing voice\n---\n${s}\n`;
   for (const s of ["first", "second"]) {

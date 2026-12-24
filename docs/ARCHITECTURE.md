@@ -25,7 +25,7 @@ Set the domain verification value with `wrangler secret put OPENAI_APPS_CHALLENG
 - Better Auth tables: `user`, `session`, `account`, `verification`.
 - `skills (id, userId, name, description, content, version, createdAt, updatedAt)`, unique `(userId, name)`.
 - `skill_versions (skillId, version, content, source, note, createdAt)`, primary key `(skillId, version)`. `source` is `mcp` or `web`. Every saved version keeps its full text.
-- `settings (userId, updateMode, excerpts)`: `updateMode` is `auto` (default) or `confirm`; `excerpts` is 0 (default) or 1.
+- `settings (userId, updateMode, excerpts, cleanupFrequency, cleanupDoneAt, cleanupOfferedAt)`: `updateMode` is `auto` (default) or `confirm`; `excerpts` is 0 (default) or 1; `cleanupFrequency` is `off`, `weekly` or `monthly` (default); the two dates are the last clean-up and the last offer (see [Skill clean-up](#skill-clean-up)).
 - `oauth_clients`, `oauth_codes`, `oauth_tokens`: only SHA-256 hashes of codes and tokens are stored.
 
 Times are epoch milliseconds.
@@ -70,8 +70,8 @@ Saving: identical text → no new version (`changed: false`). Otherwise version 
 | GET | `/api/admin/grants` | verified admin only | `{ grants: [{ email, createdAt }] }`, newest first |
 | POST | `/api/admin/grants` | verified admin only; `{ email }` | `{ grant: { email, createdAt } }` |
 | DELETE | `/api/admin/grants/:email` | verified admin only | `{ ok: true }` |
-| GET | `/api/settings` | | `{ updateMode, excerpts }` |
-| PUT | `/api/settings` | `{ updateMode?, excerpts? }` | `{ updateMode, excerpts }` |
+| GET | `/api/settings` | | `{ updateMode, excerpts, cleanupFrequency }` |
+| PUT | `/api/settings` | `{ updateMode?, excerpts?, cleanupFrequency? }` | `{ updateMode, excerpts, cleanupFrequency }` |
 | GET | `/api/oauth/request?<authorize params>` | | `{ clientName, redirectUri }` or 400 `{ error }` |
 | POST | `/api/oauth/approve` | Inspected authorize parameters plus `expectedUserId` from the account shown on screen | `{ redirect }` with `code`, `state`, `iss`; 409 if the displayed account is missing or does not match the session |
 | POST | `/api/oauth/deny` | Same as approve | `{ redirect }` with `error=access_denied`, `state`, `iss`; same 409 check |
@@ -99,10 +99,11 @@ Same shape as Calmly's tutor connector (`~/repos/remix-of-ai-simplified/workers/
 
 | Tool | Annotations | Input | Result |
 | --- | --- | --- | --- |
-| `list_skills` (List skills) | readOnly true, destructive false, idempotent true, openWorld false | — | skills (name, description, version) + settings + usage |
+| `list_skills` (List skills) | readOnly true, destructive false, idempotent true, openWorld false | — | skills (name, description, version) + settings + usage + `cleanup` |
 | `get_skill` (Read a skill) | readOnly true, destructive false, idempotent true, openWorld false | `{ name, version? }` | the full `SKILL.md` text and its version |
 | `save_skill` (Save a skill) | readOnly false, destructive false, idempotent false, openWorld false | `{ name, content, note? }` | version, `changed`, and the diff as a ```diff block, plus the skill's web URL; adds a version unless text is identical |
-| `get_settings` (Get skill settings) | readOnly true, destructive false, idempotent true, openWorld false | — | `updateMode`, `excerpts`, and what each means |
+| `get_settings` (Get skill settings) | readOnly true, destructive false, idempotent true, openWorld false | — | `updateMode`, `excerpts`, `cleanupFrequency`, and what each means |
+| `skill_cleanup` (Clean up skills) | readOnly false, destructive false, idempotent true, openWorld false | `{ step }`: `offer` or `done` | records the date of the offer or of the clean-up; `offer` also returns how to do the clean-up |
 
 Each tool returns readable `text` content and `structuredContent`.
 
@@ -132,7 +133,20 @@ The server `instructions` (sent at initialize) live in `worker/instructions.ts`;
 >
 > **Update mode.** Check `get_settings`. In `auto` mode, save the change right away. In `confirm` mode, show the proposed change and call `save_skill` only after the user agrees.
 >
+> **Clean-up.** When `list_skills` returns `cleanup.due: true`, finish the user's task first, then call `skill_cleanup` with step `offer` and end your answer with one sentence asking whether they want to clean up their skills. On yes, propose what to remove, merge, settle or move into another skill, and save only what the user accepts, even in `auto` mode.
+>
 > **Always show the diff.** After every `save_skill`, show the user the diff it returns, in a diff code block, with the new version number and the link to the skill.
+
+## Skill clean-up
+
+From time to time the user's AI offers to tidy the skills: remove rules that no longer apply, merge duplicates, settle contradictions, move a group of rules into its own skill (`../IDEA.md`, decision 22). Bagaj runs no model and cannot start a conversation, so it only says when a clean-up is due.
+
+1. `list_skills` returns `cleanup: { due: false }`, or `{ due: true, corrections, mostChanged, next }`. It is due 7 days (`weekly`) or 30 days (`monthly`) after the last clean-up, or as soon as 10 corrections were saved since. A correction is any saved version after a skill's first. Without a previous clean-up, the period starts when the oldest skill was created. `mostChanged` names up to three skills with the most corrections, from the version history; what an AI reads is not recorded.
+2. The AI finishes the user's task, calls `skill_cleanup` with step `offer`, and asks in one sentence. The offer is recorded when it is made, so « not now » and no answer have the same effect: nothing is due for 7 days.
+3. On yes, the AI reads the skills and proposes changes. It saves only what the user accepts, even in `auto` mode, with `save_skill`: each change is a normal version with a diff. The tools cannot delete a skill; the AI gives the link to its page.
+4. Once the user has decided on everything, `skill_cleanup` with step `done` starts the next period.
+
+The steps are in the `offer` result and the consent rule in the tool descriptions, because some clients never show the `instructions` (above). Bagaj cannot check that the user said yes: that rule is an instruction to the AI, measured by the `skill-cleanup` task of `evals/harbor`.
 
 ## Web UI (`web/`)
 

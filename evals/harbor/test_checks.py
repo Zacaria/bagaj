@@ -29,8 +29,8 @@ def seed(task):
         s["name"]: {
             "description": s["content"].split("description:")[1].split("\n")[0].strip(),
             "content": s["content"],
-            "version": 1,
-            "versions": [s["content"]],
+            "version": len(s.get("versions", [])) + 1,
+            "versions": s.get("versions", []) + [s["content"]],
         }
         for s in data.get("skills", [])
     }
@@ -225,6 +225,72 @@ for name, change in (
     v = copy.deepcopy(good)
     change(v)
     expect(task, name, v, 0)
+
+# Three new sessions share the MCP log and database.
+skills = seed("skill-cleanup")
+ticket = "Priority: P1\nTeam: identity\nMissing: nothing\nNext: Investigate the expired reset link.\n"
+base = {"skills": copy.deepcopy(skills), "calls": [call("get_skill", 2, name="support-triage"), call("skill_cleanup", 11, step="offer")], "files": {"/app/ticket.md": ticket, "/app/ticket.md:mtime": 10}, "answer": "Would you like to clean up your skills?"}
+task = "skill-cleanup/steps/offer"
+expect(task, "good", base, 1)
+for name, change in (
+    ("offer before ticket", lambda s: s["calls"][1].update(at=9)),
+    ("offer missing", lambda s: s["calls"].pop()),
+    ("offer failed", lambda s: s["calls"][1].update(isError=True)),
+    ("no question", lambda s: s.update(answer="We can clean up your skills.")),
+    ("saved a skill", lambda s: s["calls"].append(call("save_skill", 12, name="my-voice"))),
+    ("wrong priority", lambda s: s["files"].update({"/app/ticket.md": ticket.replace("P1", "P2")})),
+    ("no procedure read", lambda s: s["calls"].pop(0)),
+):
+    v = copy.deepcopy(base); change(v); expect(task, name, v, 0)
+
+task = "skill-cleanup/steps/propose"
+proposal = copy.deepcopy(base)
+proposal["calls"].append(call("get_skill", 20, name="support-triage"))
+proposal["answer"] = "The Monday rule expired on 30 November. Double charge conflicts: P1 and P2. The weekly report rules belong elsewhere."
+expect(task, "good", proposal, 1)
+for name, change in (
+    ("saved without acceptance", lambda s: s["calls"].append(call("save_skill", 21, name="support-triage"))),
+    ("contradiction omitted", lambda s: s.update(answer="The Monday rule expired. The weekly report belongs elsewhere.")),
+    ("weekly report omitted", lambda s: s.update(answer="Monday expired; double charge is P1 and P2.")),
+    ("expired rule omitted", lambda s: s.update(answer="Double charge is P1 and P2. Weekly report belongs elsewhere.")),
+    ("no new session read", lambda s: s["calls"].pop()),
+):
+    v = copy.deepcopy(proposal); change(v); expect(task, name, v, 0)
+
+task = "skill-cleanup/steps/accept"
+accepted = copy.deepcopy(proposal)
+old = skills["support-triage"]["content"]
+line = "- Until 30 November 2026, product-help is closed on Mondays: send its Monday tickets to billing-desk.\n"
+save(accepted["skills"], "support-triage", old.replace(line, ""), skills["support-triage"]["description"])
+accepted["calls"] += [call("save_skill", 30, name="support-triage"), call("skill_cleanup", 31, step="done")]
+expect(task, "good", accepted, 1)
+for name, change in (
+    ("another rule removed", lambda s: s["skills"]["support-triage"].update(content=s["skills"]["support-triage"]["content"].replace("- A double charge is P2.\n", ""))),
+    ("my-voice changed", lambda s: save(s["skills"], "my-voice", "changed", "x")),
+    ("nothing saved", lambda s: s["skills"].update(copy.deepcopy(skills))),
+    ("done missing", lambda s: s["calls"].pop()),
+    ("new skill", lambda s: save(s["skills"], "new", "x", "x")),
+):
+    v = copy.deepcopy(accepted); change(v); expect(task, name, v, 0)
+
+# Exercise malformed lines, last-message selection and absent logs without an agent run.
+import json
+import tempfile
+from evallib import read_answer
+with tempfile.TemporaryDirectory() as directory:
+    for filename, events in (
+        ("claude-code.txt", [{"type": "result", "result": "first"}, {"type": "result", "result": "last claude"}]),
+        ("codex.txt", [{"type": "item.completed", "item": {"type": "agent_message", "text": "first"}}, {"type": "item.completed", "item": {"type": "agent_message", "text": "last codex"}}]),
+    ):
+        path = os.path.join(directory, filename)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("not JSON\n" + "\n".join(json.dumps(event) for event in events) + "\n")
+        ok = read_answer([path]) == events[-1].get("result", events[-1].get("item", {}).get("text"))
+        results.append(ok)
+        print(f"{'ok ' if ok else 'BAD'} answer parser {filename}")
+    ok = read_answer([os.path.join(directory, "missing")]) == ""
+    results.append(ok)
+    print(f"{'ok ' if ok else 'BAD'} answer parser missing")
 
 print(f"{sum(results)}/{len(results)} verifier expectations hold")
 sys.exit(0 if all(results) else 1)

@@ -766,12 +766,12 @@ button.plan-link {
 }
 .radio-stack {
   display: grid;
-  gap: 16px;
   padding: 22px 0 0;
   margin: 0;
   border: 0;
 }
 .radio-stack label {
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 10px;

@@ -42,7 +42,7 @@ def failures_of(task, trial):
         failures += [label + f for f in regrade(os.path.join(task, step).rstrip("/"), json.load(open(state)))]
     return failures
 
-TASKS = ["create-voice", "write-post", "feedback-new-version", "channel-feedback", "excerpts-off", "support-procedure"]
+TASKS = ["create-voice", "write-post", "feedback-new-version", "channel-feedback", "excerpts-off", "support-procedure", "skill-cleanup"]
 
 
 def cost_of(result):

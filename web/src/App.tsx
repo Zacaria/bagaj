@@ -419,10 +419,10 @@ function Skills() {
   );
 }
 const template = (name: string) =>
-  `---\nname: ${name}\ndescription: Use this skill when writing in my voice.\n---\n\n# My voice\n\nDescribe your writing style here.\n`;
+  `---\nname: ${name}\ndescription: What this skill does, and when to use it.\n---\n\n## Steps\n1. First step.\n2. Next step.\n\n## Rules\n- A rule to follow every time.\n\n## Expected result\nWhat the finished work looks like.\n`;
 function NewSkill() {
-  const [name, setName] = useState("my-voice");
-  const [content, setContent] = useState(template("my-voice"));
+  const [name, setName] = useState("");
+  const [content, setContent] = useState(template(""));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
@@ -458,6 +458,7 @@ function NewSkill() {
           Skill name
           <Input
             value={name}
+            placeholder="meeting-report"
             onChange={(e) => {
               const next = e.target.value;
               setContent((c) => c.replace(/^name: .*$/m, `name: ${next}`));
@@ -1177,6 +1178,32 @@ function SettingsPage() {
                 />{" "}
                 Ask me before saving
               </label>
+            </fieldset>
+          </section>
+          <section className="settings-section">
+            <h2>How often your AI offers a skill clean-up</h2>
+            <p className="muted">
+              It suggests outdated, duplicate or contradictory rules to fix. Nothing changes without
+              your yes.
+            </p>
+            <fieldset disabled={busy} className="radio-stack">
+              {(
+                [
+                  ["monthly", "Every month, or after 10 corrections"],
+                  ["weekly", "Every week, or after 10 corrections"],
+                  ["off", "Never"],
+                ] as const
+              ).map(([value, label]) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name="cleanupFrequency"
+                    checked={settings.cleanupFrequency === value}
+                    onChange={() => void update({ cleanupFrequency: value })}
+                  />{" "}
+                  {label}
+                </label>
+              ))}
             </fieldset>
           </section>
           <section className="settings-section switch-row">
