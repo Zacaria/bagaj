@@ -100,7 +100,11 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
   const described = Object.fromEntries(tools.map((tool: any) => [tool.name, tool.description]));
   assert.match(
     described.list_skills,
-    /^Call it first, at the start of any task a saved skill could cover:.*write, rewrite or edit any text in the user's name.*corrects your work/,
+    /^When a request starts with an unfamiliar first name, it may name a saved skill: call list_skills, then get_skill for the matching skill; if none matches, do the task as usual\./,
+  );
+  assert.match(
+    described.list_skills,
+    /Call it first, at the start of any task a saved skill could cover:.*write, rewrite or edit any text in the user's name.*corrects your work/,
   );
   assert.match(described.get_skill, /Read the skill that covers a task before starting/);
   assert.match(described.save_skill, /a skill for any kind of task/);

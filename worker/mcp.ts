@@ -63,6 +63,7 @@ export function makeServer(env: Env, userId: string, tool = "other") {
     {
       title: "List skills",
       description:
+        "When a request starts with an unfamiliar first name, it may name a saved skill: call list_skills, then get_skill for the matching skill; if none matches, do the task as usual. " +
         "Call it first, at the start of any task a saved skill could cover: whenever you prepare, review, plan, analyse, summarise or process something for the user, whenever you write, rewrite or edit any text in the user's name (post, email, message, reply), whenever the user corrects your work or says how they want something done from now on, and whenever they ask where something stands or tell you what they decided. The user will not mention that a skill exists. Then read every skill whose description matches the task with get_skill (for a text in the user's name: `my-voice` and any matching channel skill). Lists the skills saved in the user's Bagaj (name, description, current version) and their settings." +
         " When the result says `cleanup.due: true`, do the user's task first, then call skill_cleanup with step `offer` and end your answer with one sentence asking whether they want to clean up their skills." +
         untrusted,
