@@ -23,6 +23,14 @@ Agents: `claude-code`, `codex`, `copilot-cli`, `gemini-cli`. Credentials come fr
 
 Before deploying a change to `worker/mcp.ts` or `worker/instructions.ts`, run `python3 -I test_checks.py`, build the current image and run the Harbor suite with the relevant agents, including `agent-by-name`; inspect `report.py` failures and compare against a baseline. Agent runs use model-provider credentials and may use paid/subscription quota; obtain the appropriate budget first. These checks are a release gate, not evidence that a deployment already happened.
 
+After the deployment, check the Claude desktop app too, because the CLIs missed a failure seen there (Pass 6):
+
+1. In the app's connector settings, open the Bagaj menu and click « Refresh tools list ».
+2. In a new conversation, call a saved agent by its first name, without naming Bagaj, with a question only its state answers. Do it twice, read-only.
+3. It passes when both answers used Bagaj and hold a fact from the state.
+
+Whoever deploys and cannot drive the app writes « Claude app not checked » in the delivery summary.
+
 To compare the named-agent guidance with the text immediately before `c57283a`, and server instructions present vs absent, run these **sequentially** from `evals/harbor` (replace `claude-code` as needed). First install repository dependencies with `npm ci` at the repository root. Each build replaces the shared `bagaj-eval:latest` tag; do not build another variant while a job is building trial images:
 
 ```sh
