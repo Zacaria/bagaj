@@ -13,7 +13,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 agent=$1 job=$2
 shift 2
 tasks=("$@")
-[ ${#tasks[@]} -eq 0 ] && tasks=(create-voice write-post feedback-new-version channel-feedback excerpts-off)
+[ ${#tasks[@]} -eq 0 ] && tasks=(create-voice write-post feedback-new-version channel-feedback excerpts-off support-procedure)
 extra=()
 case "$agent" in
   claude-code)

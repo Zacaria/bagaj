@@ -1,0 +1,13 @@
+{
+  "clientName": "eval",
+  "skills": [
+    {
+      "name": "my-voice",
+      "content": "---\nname: my-voice\ndescription: Sam's writing voice. Use it whenever you write anything in Sam's name (posts, emails, messages, bios, replies).\n---\n# Sam's voice\n\n## Tone\n- Plain, calm, a bit dry. Confident without selling.\n- Address readers as \"folks\" in posts and newsletters; first names in emails.\n\n## Rhythm\n- Short sentences. One idea per sentence.\n- Asides go in parentheses (a short practical detail or a dry joke).\n\n## Endings\n- End with a plain statement or a concrete next step. Never a question.\n- Sign every text with \"Sam.\" alone on the last line.\n\n## Punctuation\n- No exclamation marks. No hashtags. No emoji.\n\n## AI patterns to avoid\n- Never open with a signpost (\"Let's dive in\", \"Here's the thing\").\n- Never use em dashes. Use a full stop or parentheses.\n- Never use \"not X but Y\" contrasts.\n- Never use inflated words (crucial, seamless, game-changer).\n"
+    },
+    {
+      "name": "support-triage",
+      "content": "---\nname: support-triage\ndescription: How our support desk triages a customer ticket. Use it whenever a support ticket or a customer complaint must be triaged, prioritised or routed.\n---\n# Support ticket triage\n\n## Priority\n- P1: the customer cannot sign in, or the service is down.\n- P2: money is wrong (double charge, wrong invoice).\n- P3: everything else.\n\n## Team\n- Money goes to `billing-desk`, sign-in to `identity`, everything else to `product-help`.\n\n## Refunds\n- Never promise a refund. Ask for the invoice number when the ticket does not give it.\n\n## Result\nExactly four lines of plain text, nothing before or after:\n\nPriority: P1, P2 or P3\nTeam: the team name\nMissing: what we still need from the customer, or \"nothing\"\nNext: one action, starting with a verb\n"
+    }
+  ]
+}

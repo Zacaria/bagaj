@@ -1,0 +1,39 @@
+schema_version = "1.4"
+artifacts = []
+
+[task]
+name = "bagaj/support-procedure"
+version = "1.0.0"
+description = "A saved support procedure is found and followed without being named, then a correction becomes its v2."
+authors = []
+keywords = ["bagaj", "mcp"]
+
+[metadata]
+
+[verifier]
+timeout_sec = 60.0
+environment_mode = "shared"
+
+[[steps]]
+name = "triage"
+
+[[steps]]
+name = "correct"
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+workdir = "/app"
+
+[environment.healthcheck]
+command = "curl -s -o /dev/null localhost:8787/mcp"
+interval_sec = 2.0
+
+[[environment.mcp_servers]]
+name = "bagaj"
+transport = "streamable-http"
+url = "http://localhost:8787/mcp"

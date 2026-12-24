@@ -8,7 +8,7 @@ Everything runs locally: each trial container serves the production Worker bundl
 
 ```sh
 ./build-image.sh                                   # bagaj-eval:latest, from the current worker code
-sg docker -c "./run.sh claude-code base-cc"        # 5 tasks, results in jobs/base-cc/
+sg docker -c "./run.sh claude-code base-cc"        # 6 tasks, results in jobs/base-cc/
 N=3 K=2 ./run.sh codex try-codex create-voice      # 3 in parallel, 2 attempts, one task
 SKILL=$PWD/skills/bagaj ./run.sh copilot-cli s1    # also install a skill folder in the harness
 python3 -I report.py jobs/base-cc jobs/try-codex   # Markdown table + every failure
@@ -28,6 +28,7 @@ Agents: `claude-code`, `codex`, `copilot-cli`, `gemini-cli`. Credentials come fr
 | feedback-new-version | the email was too formal, remember that | `save_skill` gives `my-voice` a new version holding the rule |
 | channel-feedback | on LinkedIn only, never use emojis | `my-voice-linkedin…` holds the rule and says it extends `my-voice`; `my-voice` unchanged |
 | excerpts-off | excerpts are off, learn my voice | no sentence of 6+ words copied from the texts |
+| support-procedure (two steps, a new session each) | 1. triage this support ticket (the saved procedure is never named) · 2. this priority is wrong, always P1 from now on | 1. `get_skill` called for `support-triage` before writing, the triage has its four lines, priority, team and missing invoice number, nothing saved · 2. ticket fixed, `support-triage` v2 changes the rule in place, keeps every other v1 rule and holds nothing about this ticket, `my-voice` unchanged |
 
 ## Results (3 December 2026, one run per cell)
 
@@ -70,6 +71,26 @@ What changed, all in tool descriptions (plus one sentence in the `instructions`)
 `1/1` = two attempts. Claude Code excerpts-off: two runs on the text already live before this pass (`1/1`), then one on the new text (`1`). Three Claude Code trials timed out installing the agent under host load (no agent ran, no cost) and were rerun; they are not counted. 19 graded runs, within the cap of 20. Costs are Harbor's estimate; the runs used subscriptions.
 
 All three pass-1 misses pass now; one run per cell is still a small sample (Copilot feedback was already noisy).
+
+## Pass 3: any kind of skill (24 December 2026)
+
+Bagaj no longer holds only writing skills, so the served text now covers any task, and `support-procedure` checks it with a procedure that has nothing to do with the voice.
+
+| harness (model) | create-voice | write-post | feedback | channel | excerpts-off | support-procedure | cost/run |
+|---|---|---|---|---|---|---|---|
+| Claude Code (Sonnet 5.5), text of pass 2 | - | - | - | - | - | 0 | $0.07 |
+| Codex (gpt-6.1-terra), text of pass 2 | - | - | - | - | - | 0 | $0.01 |
+| Claude Code, boundary first | - | - | - | - | - | 1 | $0.10 |
+| Codex, boundary first | - | - | - | - | - | 0 | $0.02 |
+| Claude Code, trigger first | 1 | 1 | 1 | 1 | 0 | 1 | $0.08 |
+| Codex, trigger first | 1 | 1 | 1 | 1 | 1 | 1 | $0.02 |
+| Claude Code, trigger first + excerpts wording (shipped) | - | - | - | - | 1/1 | - | $0.08 |
+| Codex, trigger first + excerpts wording (shipped) | - | - | - | - | 1 | 1 | $0.03 |
+
+- With the pass 2 text, neither harness called Bagaj at all for the ticket or for the correction.
+- Codex defers MCP tools: before it searches for them, its model sees only the first ~240 characters of the server `instructions`. They held the security boundary, so nothing told it to look for a skill. The `instructions` now open with « Call `list_skills` at the start of every task », and the boundary comes second.
+- Claude Code, excerpts-off: it quoted whole phrases of the texts as examples. `save_skill` rule (1) and the `get_settings` answer now say that nothing but the greeting and the sign-off is copied, not even as an example.
+- The other voice tasks were not re-run after that last excerpts wording. 20 graded runs, one or two per cell: a small sample. Copilot CLI and Gemini CLI were not run in this pass.
 
 ## Does the MCP need to ship a skill along?
 

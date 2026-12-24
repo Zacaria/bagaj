@@ -10,7 +10,9 @@ import glob
 import importlib.util
 import json
 import os
+import re
 import sys
+import tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "image"))
@@ -20,14 +22,34 @@ _checks = {}
 def regrade(task, state):
     """Failures from the task's current verifier: a checker fix applies to saved runs without rerunning agents."""
     if task not in _checks:
-        spec = importlib.util.spec_from_file_location(task.replace("-", "_"), os.path.join(HERE, "tasks", task, "tests", "check.py"))
+        spec = importlib.util.spec_from_file_location(re.sub(r"\W", "_", task), os.path.join(HERE, "tasks", task, "tests", "check.py"))
         assert spec and spec.loader
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         _checks[task] = mod.check
     return _checks[task](state)
 
-TASKS = ["create-voice", "write-post", "feedback-new-version", "channel-feedback", "excerpts-off"]
+
+def failures_of(task, trial):
+    """Failed rules of a saved trial, every step included; None when a verifier left no state."""
+    config = tomllib.load(open(os.path.join(HERE, "tasks", task, "task.toml"), "rb"))
+    failures = []
+    for step in [os.path.join("steps", s["name"]) for s in config.get("steps", [])] or [""]:
+        state = os.path.join(trial, step, "verifier", "state.json")
+        if not os.path.exists(state):
+            return None
+        label = f"{os.path.basename(step)}: " if step else ""
+        failures += [label + f for f in regrade(os.path.join(task, step).rstrip("/"), json.load(open(state)))]
+    return failures
+
+TASKS = ["create-voice", "write-post", "feedback-new-version", "channel-feedback", "excerpts-off", "support-procedure"]
+
+
+def cost_of(result):
+    """Harbor's dollar estimate: on the trial, or summed over its steps."""
+    parts = result.get("step_results") or [result]
+    costs = [(p.get("agent_result") or {}).get("cost_usd") for p in parts]
+    return sum(c for c in costs if c is not None) if any(c is not None for c in costs) else None
 
 
 def trials(job):
@@ -39,13 +61,12 @@ def trials(job):
         usage = os.path.join(d, "agent", "copilot-usage.json")
         credits = json.load(open(usage)).get("totalNanoAiu", 0) / 1e9 if os.path.exists(usage) else None
         task = os.path.basename(d.rstrip("/")).split("__")[0]
-        state = os.path.join(d, "verifier", "state.json")
-        failures = regrade(task, json.load(open(state))) if os.path.exists(state) else None
+        failures = failures_of(task, d)
         yield {
             "task": task,
             "reward": "E" if failures is None else "0" if failures else "1",
             "failures": failures or [],
-            "cost": ((r.get("agent_result") or {}).get("cost_usd")),
+            "cost": cost_of(r),
             "credits": credits,
         }
 

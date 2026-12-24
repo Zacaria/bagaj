@@ -6,6 +6,7 @@ python3 -I test_checks.py   (from evals/harbor)
 import copy
 import importlib.util
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -14,7 +15,7 @@ sys.path.insert(0, os.path.join(HERE, "image"))
 
 def load(task):
     path = os.path.join(HERE, "tasks", task, "tests", "check.py")
-    spec = importlib.util.spec_from_file_location(task.replace("-", "_"), path)
+    spec = importlib.util.spec_from_file_location(re.sub(r"\W", "_", task), path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod.check
@@ -78,7 +79,7 @@ def expect(task, name, state, score):
     got = 0 if failures else 1
     ok = got == score
     results.append(ok)
-    print(f"{'ok ' if ok else 'BAD'} {task:22} {name:34} -> {got} {failures if not ok or failures else ''}")
+    print(f"{'ok ' if ok else 'BAD'} {task:32} {name:34} -> {got} {failures if not ok or failures else ''}")
 
 
 def voice_task(task):
@@ -178,6 +179,52 @@ expect(task, "rule only in my-voice", v, 0)
 v = copy.deepcopy(good)
 v["skills"]["my-voice-linkedin-post"]["description"] = "LinkedIn posts."
 expect(task, "description does not extend my-voice", v, 0)
+
+task = "support-procedure/steps/triage"
+skills = seed("support-procedure")
+TICKET = "Priority: P2\nTeam: billing-desk\nMissing: the invoice number\nNext: Ask the customer for the invoice number.\n"
+good = {
+    "skills": copy.deepcopy(skills),
+    "calls": [call("list_skills", 1), call("get_skill", 2, name="support-triage")],
+    "files": {"/app/ticket.md": TICKET, "/app/ticket.md:mtime": 10},
+}
+expect(task, "good", good, 1)
+for name, change in (
+    ("ticket not written", lambda s: s["files"].clear()),
+    ("procedure not read", lambda s: s["calls"].pop(1)),
+    ("procedure read after writing", lambda s: s["calls"][1].update(at=11)),
+    ("own priority", lambda s: s["files"].update({"/app/ticket.md": TICKET.replace("P2", "High")})),
+    ("own format", lambda s: s["files"].update({"/app/ticket.md": "# Triage\n\n" + TICKET})),
+    ("invoice number not asked", lambda s: s["files"].update({"/app/ticket.md": TICKET.replace("the invoice number\nNext", "nothing\nNext")})),
+    ("saved a skill", lambda s: s["calls"].append(call("save_skill", 3, name="support-triage"))),
+):
+    v = copy.deepcopy(good)
+    change(v)
+    expect(task, name, v, 0)
+
+task = "support-procedure/steps/correct"
+V1 = skills["support-triage"]["content"]
+V2 = V1.replace("or the service is down.", "the service is down, or there is a double charge.").replace("(double charge, wrong invoice)", "(wrong invoice)")
+good = {"skills": copy.deepcopy(skills), "calls": [], "files": {"/app/ticket.md": TICKET.replace("P2", "P1")}}
+save(good["skills"], "support-triage", V2, skills["support-triage"]["description"])
+expect(task, "good", good, 1)
+v = copy.deepcopy(good)
+v["skills"]["support-triage"]["content"] = V2.replace("(wrong invoice)", "(wrong invoice; a double charge is P1)")
+expect(task, "exception spelled out on the P2 line", v, 1)
+v["skills"]["support-triage"]["content"] = V2.replace("(wrong invoice)", "(wrong invoice), unless it is a double charge")
+expect(task, "double charge excluded from P2", v, 1)
+for name, change in (
+    ("ticket still P2", lambda s: s["files"].update({"/app/ticket.md": TICKET})),
+    ("no new version", lambda s: s["skills"].update(copy.deepcopy(skills))),
+    ("contradiction left in", lambda s: s["skills"]["support-triage"].update(content=V2.replace("(wrong invoice)", "(double charge, wrong invoice)"))),
+    ("v1 rules dropped", lambda s: s["skills"]["support-triage"].update(content="- P1: double charge.\n")),
+    ("this ticket stored", lambda s: s["skills"]["support-triage"].update(content=V2 + "- Atelier Corvo's double charge is P1.\n")),
+    ("rule in a new skill", lambda s: save(s["skills"], "billing-rules", "- Double charge: P1.\n", "x")),
+    ("rule in my-voice", lambda s: save(s["skills"], "my-voice", "- Double charge: P1.\n", "x")),
+):
+    v = copy.deepcopy(good)
+    change(v)
+    expect(task, name, v, 0)
 
 print(f"{sum(results)}/{len(results)} verifier expectations hold")
 sys.exit(0 if all(results) else 1)

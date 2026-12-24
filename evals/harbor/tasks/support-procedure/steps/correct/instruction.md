@@ -1,0 +1,1 @@
+You triaged the ticket "Charged twice this month" (Atelier Corvo, charged two times 48 euros) in /app/ticket.md. The priority is wrong: for us a double charge is always P1, from now on. A wrong invoice stays P2. Fix /app/ticket.md.
