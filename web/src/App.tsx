@@ -45,6 +45,7 @@ import {
 } from "@/lib/api";
 import { Badge, Button, Card, Input, Textarea } from "@/components/ui/primitives";
 import { DiffView } from "@/components/DiffView";
+import { SkillAvatar, SkillImageHeading } from "@/components/SkillImage";
 import { CopyBlock, InstallPicker, Landing } from "@/Landing";
 import { homeRedirect, safeNext } from "@/lib/home";
 import { setupPrompt } from "@/landing/install";
@@ -384,7 +385,19 @@ function Skills() {
         </Link>
       </div>
       <ErrorLine error={error} />
-      {skills === null && !error && <p className="muted">Loading skills…</p>}
+      {skills === null && !error && (
+        <div className="skill-list" role="status" aria-busy="true" aria-label="Loading skills">
+          {[0, 1, 2].map((n) => (
+            <div className="skill-card card" key={n}>
+              <span className="skill-avatar skeleton" />
+              <div className="skill-card-text">
+                <span className="skeleton skeleton-line short" />
+                <span className="skeleton skeleton-line" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {skills?.length === 0 && (
         <Card className="empty">
           <div className="empty-mark">✳</div>
@@ -406,7 +419,8 @@ function Skills() {
             transition={{ duration: 0.18, delay: reduced ? 0 : Math.min(i * 0.04, 0.2) }}
           >
             <Link className="skill-card card" to={`/skills/${encodeURIComponent(skill.name)}`}>
-              <div>
+              <SkillAvatar name={skill.name} image={skill.image} />
+              <div className="skill-card-text">
                 <h2 className="mono">{skill.name}</h2>
                 <p>{skill.description}</p>
                 <div className="meta">
@@ -519,7 +533,12 @@ function Preview({ content }: { content: string }) {
 function EditorSkeleton({ title = false }: { title?: boolean }) {
   return (
     <div aria-busy="true" aria-label="Loading" role="status">
-      {title && <div className="skeleton skeleton-title" />}
+      {title && (
+        <div className="skeleton-heading">
+          <span className="skill-avatar skeleton" />
+          <div className="skeleton skeleton-title" />
+        </div>
+      )}
       <div className="editor-box skeleton-editor">
         <div className="editor-toolbar">
           <span className="skeleton skeleton-line short" />
@@ -744,6 +763,7 @@ function SkillDetail() {
   const { name = "" } = useParams();
   const navigate = useNavigate();
   const [skill, setSkill] = useState<Skill | null>(null);
+  const [image, setImage] = useState<number | null>(null);
   const [content, setContent] = useState("");
   const [note, setNote] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
@@ -765,15 +785,23 @@ function SkillDetail() {
   const [full, setFull] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   useEffect(() => {
+    let active = true;
     setSkill(null);
     setError("");
     api
       .skill(name)
       .then((r) => {
+        if (!active) return;
         setSkill(r.skill);
+        setImage(r.skill.image);
         setContent(r.skill.content);
       })
-      .catch((e) => setError(message(e)));
+      .catch((e) => {
+        if (active) setError(message(e));
+      });
+    return () => {
+      active = false;
+    };
   }, [name]);
   useEffect(() => {
     if (focusEditor && tab === "write" && !preview) {
@@ -827,13 +855,13 @@ function SkillDetail() {
         <ArrowLeft size={15} /> Skills
       </Link>
       <div className="section-heading detail-heading">
-        <div>
+        <SkillImageHeading key={name} name={name} image={image} onChange={setImage}>
           <div className="title-line">
             <h1 className="mono skill-title">{skill.name}</h1>
             <Badge>v{skill.version}</Badge>
           </div>
           <p className="muted">{skill.description}</p>
-        </div>
+        </SkillImageHeading>
         <AlertDialog.Root>
           <Dropdown.Root>
             <Dropdown.Trigger asChild>
@@ -859,7 +887,7 @@ function SkillDetail() {
             <AlertDialog.Content className="dialog">
               <AlertDialog.Title>Delete {skill.name}?</AlertDialog.Title>
               <AlertDialog.Description>
-                This permanently deletes the skill, all its versions and its state.
+                This permanently deletes the skill, all its versions, its state and its image.
               </AlertDialog.Description>
               <ErrorLine error={error} />
               <div className="dialog-actions">

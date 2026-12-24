@@ -10,6 +10,7 @@ Bagaj est édité par HaveSomeCode. Il conserve les compétences (skills) que vo
 - **La connexion Google.** Si vous choisissez « Continuer avec Google », Google nous transmet votre nom, votre adresse e-mail et votre photo de profil. Nous les enregistrons dans votre compte.
 - **Vos compétences.** Chaque compétence est un fichier Markdown, avec son historique de versions.
 - **L'état d'une compétence**, pour celles qui en gardent un. C'est un court texte qui dit où vous en êtes, par exemple ce qui est prévu et ce que vous avez décidé. Votre agent IA le met à jour au fil de votre travail, et vous pouvez le lire, le modifier ou le vider sur la page de la compétence. Nous gardons le texte actuel et le précédent, pour que vous puissiez revenir en arrière.
+- **L'image d'une compétence**, si vous en ajoutez une. Votre navigateur la recadre en petit carré et l'encode à nouveau avant de l'envoyer, ce qui retire les informations qu'une photo contient, comme le lieu où elle a été prise. Nous ne recevons que cette petite image, jamais le fichier d'origine. Vous seul pouvez la voir, une fois connecté à Bagaj, et elle n'est pas envoyée à votre IA.
 - **Vos réglages**, par exemple si les mises à jour des compétences s'appliquent automatiquement et si les citations mot pour mot sont autorisées. Nous gardons aussi la fréquence à laquelle votre IA propose un ménage de vos compétences, la date de sa dernière proposition et celle de votre dernier ménage.
 - **Les sessions de connexion.** Pour chaque session, nous enregistrons l'adresse IP et le user agent du navigateur d'où elle a été ouverte. Nous les utilisons pour vous garder connecté et protéger votre compte.
 - **Les applications d'IA connectées.** Pour chaque application que vous connectez à Bagaj (Claude, ChatGPT ou autre), nous gardons son nom, la date de connexion et la date de dernière utilisation. Nous gardons aussi les jetons d'accès qui lui permettent d'atteindre vos compétences, sous forme hachée.
@@ -27,7 +28,7 @@ Nous ne conservons pas les textes que vous collez dans votre conversation ni les
 
 ## Comment c'est protégé
 
-Tout transite en HTTPS et est chiffré au repos. Bagaj n'est pas « zero-knowledge » : notre service peut lire vos compétences et leur état pour vous les fournir. Comme ils peuvent contenir des informations vous concernant, évitez d'y mettre ce que vous ne voudriez pas voir stocké sur un service hébergé.
+Tout transite en HTTPS et est chiffré au repos. Bagaj n'est pas « zero-knowledge » : notre service peut lire vos compétences, leur état et leur image pour vous les fournir. Comme ils peuvent contenir des informations vous concernant, évitez d'y mettre ce que vous ne voudriez pas voir stocké sur un service hébergé.
 
 ## Ce que nous faisons de vos données
 
@@ -37,7 +38,7 @@ Tout transite en HTTPS et est chiffré au repos. Bagaj n'est pas « zero-knowled
 
 ## Base légale
 
-- **Pour faire fonctionner votre compte et vos compétences** (informations du compte, données de connexion Google, compétences et leur état, réglages, applications connectées, abonnement Plus). C'est nécessaire pour fournir le service auquel vous vous êtes inscrit. La base légale est le contrat entre vous et nous.
+- **Pour faire fonctionner votre compte et vos compétences** (informations du compte, données de connexion Google, compétences, leur état et leur image, réglages, applications connectées, abonnement Plus). C'est nécessaire pour fournir le service auquel vous vous êtes inscrit. La base légale est le contrat entre vous et nous.
 - **Pour assurer la sécurité du service** (adresse IP et user agent de vos sessions, journaux de requêtes). Nous avons un intérêt légitime à protéger les comptes et à repérer les pannes. Vous pouvez vous y opposer (voir « Vos droits »).
 - **Pour mesurer l'usage** (comptage des visites et événements d'usage ci-dessus). Nous avons un intérêt légitime à savoir si Bagaj est utile et ce qu'il faut améliorer. Vous pouvez vous y opposer (voir « Vos droits »).
 
@@ -64,6 +65,7 @@ Les fournisseurs d'IA sont aussi américains. Quand votre agent charge une comp�
 
 - Votre compte, vos compétences, leur historique de versions et vos réglages sont conservés jusqu'à ce que vous les supprimiez ou que vous nous demandiez de supprimer votre compte.
 - L'état d'une compétence est conservé jusqu'à ce que vous supprimiez la compétence. Quand il est modifié ou vidé, le texte remplacé est gardé jusqu'à la modification suivante, puis effacé.
+- L'image d'une compétence est conservée jusqu'à ce que vous la remplaciez, la retiriez ou supprimiez la compétence.
 - Les sessions de connexion expirent 7 jours après leur dernière utilisation. Une session expirée ne vous connecte plus.
 - Les jetons d'accès des applications connectées durent 1 heure. Les jetons de renouvellement durent 60 jours. Passé ce délai, l'application doit être reconnectée.
 - Les journaux de requêtes sont conservés par Cloudflare 7 jours au maximum.
@@ -79,7 +81,7 @@ Selon le RGPD, vous pouvez :
 - faire corriger des données inexactes (rectification) ;
 - faire supprimer vos données (effacement) ;
 - nous demander de limiter l'usage de vos données pendant l'examen d'une demande (limitation) ;
-- recevoir vos compétences, leur état et vos réglages dans un format portable (portabilité) ;
+- recevoir vos compétences, leur état, leur image et vos réglages dans un format portable (portabilité) ;
 - vous opposer à certains usages de vos données (opposition).
 
 Vous pouvez aussi nous indiquer ce qu'il doit advenir de vos données après votre décès.
@@ -90,7 +92,7 @@ Si vous estimez que nous avons mal traité vos données, vous pouvez adresser un
 
 ## Suppression de vos données
 
-Vous pouvez nous demander de supprimer votre compte à tout moment. Nous supprimons l'e-mail et le nom de votre compte, vos compétences, leur état et leur historique de versions, vos réglages et vos sessions de connexion. La [page de support](support.md) explique comment faire.
+Vous pouvez nous demander de supprimer votre compte à tout moment. Nous supprimons l'e-mail et le nom de votre compte, vos compétences, leur état, leur image et leur historique de versions, vos réglages et vos sessions de connexion. La [page de support](support.md) explique comment faire.
 
 Nous pouvons conserver les données d'identification que la loi française impose aux hébergeurs de garder, pendant la durée qu'elle fixe.
 

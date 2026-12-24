@@ -14,7 +14,7 @@ export type SkillState = {
   revision: number;
   updatedAt: number | null;
 };
-export type SkillSummary = Omit<Skill, "content">;
+export type SkillSummary = Omit<Skill, "content"> & { image: number | null };
 export type VersionSummary = {
   version: number;
   source: "mcp" | "web";
@@ -91,8 +91,11 @@ async function request<T>(
     ...init,
     method,
     credentials: "include",
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers:
+      body === undefined
+        ? undefined
+        : { "Content-Type": body instanceof Blob ? body.type : "application/json" },
+    body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
   });
   const data: unknown = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -105,6 +108,7 @@ async function request<T>(
   return data as T;
 }
 const skillPath = (name: string) => `/api/skills/${encodeURIComponent(name)}`;
+export const imageUrl = (name: string, version: number) => `${skillPath(name)}/image?v=${version}`;
 export const api = {
   me: () => request<{ user: User }>("/api/me"),
   grants: () => request<{ grants: Grant[] }>("/api/admin/grants"),
@@ -128,7 +132,10 @@ export const api = {
   // even if the user navigates away right after clicking.
   signOut: () => request<unknown>("/api/auth/sign-out", "POST", {}, { keepalive: true }),
   skills: () => request<{ skills: SkillSummary[] }>("/api/skills"),
-  skill: (name: string) => request<{ skill: Skill }>(skillPath(name)),
+  skill: (name: string) => request<{ skill: Skill & { image: number | null } }>(skillPath(name)),
+  saveImage: (name: string, blob: Blob) =>
+    request<{ image: number }>(`${skillPath(name)}/image`, "PUT", blob),
+  removeImage: (name: string) => request<{ ok: true }>(`${skillPath(name)}/image`, "DELETE"),
   state: (name: string) => request<{ state: SkillState }>(`${skillPath(name)}/state`),
   saveState: (name: string, content: string, revision: number) =>
     request<{ state: SkillState; changed: boolean }>(`${skillPath(name)}/state`, "PUT", {

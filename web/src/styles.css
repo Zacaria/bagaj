@@ -1020,6 +1020,104 @@ button.plan-link {
     margin-top: 60px;
   }
 }
+.skill-avatar {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--ink-3);
+  color: var(--forest-bright);
+  font: 2rem var(--serif);
+}
+.skill-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.skill-card-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.skill-card-text .skeleton-line + .skeleton-line {
+  margin-top: 16px;
+}
+.image-heading {
+  display: flex;
+  gap: 20px;
+  min-width: 0;
+  flex: 1;
+}
+.image-avatar-wrap,
+.image-avatar-wrap .skill-avatar,
+.skeleton-heading .skill-avatar {
+  width: 96px;
+  height: 96px;
+  flex: none;
+}
+.image-heading-text {
+  min-width: 0;
+  flex: 1;
+}
+.image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.image-heading .button {
+  min-height: 44px;
+}
+.image-heading .saved {
+  margin: 8px 0;
+}
+.skeleton-heading {
+  display: flex;
+  gap: 20px;
+  align-items: start;
+  margin-bottom: 40px;
+}
+.skeleton-heading .skeleton-title {
+  margin: 0;
+}
+@media (max-width: 700px) {
+  .skill-card {
+    padding: 20px;
+    gap: 14px;
+  }
+  .skill-card .skill-avatar {
+    width: 48px;
+    height: 48px;
+  }
+  .detail-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 16px;
+  }
+  .detail-heading .image-heading {
+    display: contents;
+  }
+  .detail-heading .image-avatar-wrap {
+    grid-column: 1;
+    grid-row: 1;
+    width: 72px;
+    height: 72px;
+  }
+  .detail-heading .image-avatar-wrap .skill-avatar {
+    width: 72px;
+    height: 72px;
+  }
+  .detail-heading > button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .detail-heading .image-heading-text {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
 .legal-footer {
   display: flex;
   gap: 1.25rem;

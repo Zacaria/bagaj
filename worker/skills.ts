@@ -13,7 +13,7 @@ export class DomainError extends Error {
 const bad = (message: string): never => {
   throw new DomainError(400, "invalid_request", message);
 };
-const missing = (): never => {
+export const missing = (): never => {
   throw new DomainError(404, "not_found", "Skill or version not found.");
 };
 interface Skill {
@@ -70,7 +70,7 @@ export async function listSkills(db: D1Database, userId: string) {
   return (
     await db
       .prepare(
-        "SELECT name,description,version,updatedAt FROM skills WHERE userId=? ORDER BY updatedAt DESC",
+        "SELECT s.name,s.description,s.version,s.updatedAt,i.updatedAt AS image FROM skills s LEFT JOIN skill_images i ON i.skillId=s.id WHERE s.userId=? ORDER BY s.updatedAt DESC",
       )
       .bind(userId)
       .all()

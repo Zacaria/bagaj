@@ -10,6 +10,7 @@ Bagaj is published by HaveSomeCode. It stores the skills your AI agent uses, suc
 - **Google sign-in.** If you choose "Continue with Google", Google sends us your name, your email address and your profile picture. We store them in your account.
 - **Your skills.** Each skill is a Markdown file, with its version history.
 - **The state of a skill**, for the skills that keep one. It is a short text that says where things stand, for example what is planned and what you decided. Your AI agent updates it as you work together, and you can read, edit or clear it on the skill's page. We keep the current text and the one before it, so that you can go back.
+- **The image of a skill**, if you add one. Your browser crops it to a small square and encodes it again before sending it, which removes the details a photo carries, such as where it was taken. We receive only that small image, never the original file. Only you can see it, when signed in to Bagaj, and it is not sent to your AI.
 - **Your settings**, for example whether skill updates apply automatically and whether verbatim excerpts are allowed. We also keep how often your AI offers to clean up your skills, the date of its last offer and the date of your last clean-up.
 - **Sign-in sessions.** For each session we record the IP address and the browser user agent it was opened from. We use them to keep you signed in and to protect your account.
 - **Connected AI apps.** For each app you connect to Bagaj (Claude, ChatGPT or another), we keep the app name, the date it was connected and the date it was last used. We also keep the access tokens that let the app reach your skills, stored in hashed form.
@@ -27,7 +28,7 @@ We do not store the texts you paste into your chat or the drafts your agent writ
 
 ## How it is protected
 
-Everything travels over HTTPS and is encrypted at rest. Bagaj is not zero-knowledge: our service can read your skills and their state in order to serve them to you. Because they can contain details about you, avoid putting in them anything you would not want stored on a hosted service.
+Everything travels over HTTPS and is encrypted at rest. Bagaj is not zero-knowledge: our service can read your skills, their state and their image in order to serve them to you. Because they can contain details about you, avoid putting in them anything you would not want stored on a hosted service.
 
 ## What we do with your data
 
@@ -37,7 +38,7 @@ Everything travels over HTTPS and is encrypted at rest. Bagaj is not zero-knowle
 
 ## Legal basis
 
-- **To run your account and your skills** (account details, Google sign-in details, skills and their state, settings, connected apps, Plus subscription). This is needed to provide the service you signed up for. The legal basis is the contract between you and us.
+- **To run your account and your skills** (account details, Google sign-in details, skills, their state and their image, settings, connected apps, Plus subscription). This is needed to provide the service you signed up for. The legal basis is the contract between you and us.
 - **To keep the service secure** (the IP address and user agent of your sessions, and request logs). We have a legitimate interest in protecting accounts and finding faults. You can object to this (see "Your rights").
 - **To measure use** (visit counts and the usage events above). We have a legitimate interest in knowing whether Bagaj is useful and what to improve. You can object to this (see "Your rights").
 
@@ -64,6 +65,7 @@ The AI providers are also American. When your agent loads a skill, the skill and
 
 - Your account, skills, version history and settings are kept until you delete them or ask us to delete your account.
 - The state of a skill is kept until you delete the skill. When it is changed or cleared, the text it replaced is kept until the next change, then erased.
+- The image of a skill is kept until you replace it, remove it or delete the skill.
 - Sign-in sessions expire 7 days after you last used them. An expired session no longer signs you in.
 - Connected-app access tokens last 1 hour. Refresh tokens last 60 days. After that the app has to be connected again.
 - Request logs are kept by Cloudflare for at most 7 days.
@@ -79,7 +81,7 @@ Under the GDPR you can:
 - have inaccurate data corrected (correction);
 - have your data deleted (deletion);
 - ask us to limit how we use your data while a request is examined (restriction);
-- receive your skills, their state and your settings in a portable format (portability);
+- receive your skills, their state, their image and your settings in a portable format (portability);
 - object to how we use your data (objection).
 
 You can also tell us what should happen to your data after your death.
@@ -90,7 +92,7 @@ If you think we handled your data badly, you can complain to the CNIL, the Frenc
 
 ## Deleting your data
 
-You can ask us to delete your account at any time. We delete your account email and name, skills, their state and version history, settings and sign-in sessions. See the [support page](support.md) for how.
+You can ask us to delete your account at any time. We delete your account email and name, skills, their state, image and version history, settings and sign-in sessions. See the [support page](support.md) for how.
 
 We may keep the identification data that French law requires hosting providers to keep, for the period the law sets.
 

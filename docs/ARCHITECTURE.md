@@ -26,6 +26,7 @@ Set the domain verification value with `wrangler secret put OPENAI_APPS_CHALLENG
 - `skills (id, userId, name, description, content, version, createdAt, updatedAt)`, unique `(userId, name)`.
 - `skill_versions (skillId, version, content, source, note, createdAt)`, primary key `(skillId, version)`. `source` is `mcp` or `web`. Every saved version keeps its full text.
 - `skill_states (skillId, content, previous, revision, updatedAt)`, primary key `skillId`, deleted with the skill: where things stand for a skill (see [Skill state](#skill-state)). `previous` is the text the last save replaced, `''` when there is none.
+- `skill_images (skillId, type, data, updatedAt)`, primary key `skillId`, deleted with the skill: the optional image of a skill (see [Skill image](#skill-image)).
 - `settings (userId, updateMode, excerpts, cleanupFrequency, cleanupDoneAt, cleanupOfferedAt)`: `updateMode` is `auto` (default) or `confirm`; `excerpts` is 0 (default) or 1; `cleanupFrequency` is `off`, `weekly` or `monthly` (default); the two dates are the last clean-up and the last offer (see [Skill clean-up](#skill-clean-up)).
 - `oauth_clients`, `oauth_codes`, `oauth_tokens`: only SHA-256 hashes of codes and tokens are stored.
 
@@ -67,15 +68,28 @@ The skill is the procedure: how to do the task. Its state is where things stand:
 - **Not a skill change.** Saving a state creates no version, does not touch the skill's `updatedAt`, does not count as a correction for the clean-up nor toward the plan's characters.
 - The state follows the skill's owner check, is deleted with the skill, and is untrusted data like the skill text. The tool texts ask the AI to keep out secrets and contact details; Bagaj cannot enforce it.
 
+## Skill image
+
+A skill can have one image, for example the portrait of an agent (`../IDEA.md`, decision 25). It is set on the skill's page and shown there and in the list; without one, both show the initial of the name.
+
+- **Prepared in the browser** (`web/src/lib/image.ts`): cropped to the centre, resized to 256 × 256 px and encoded again, as WebP where the browser can, otherwise PNG or JPEG. Encoding again drops the photo's metadata, GPS position included; the original file never leaves the device.
+- **Checked on the server** (`worker/images.ts`): PNG, JPEG or WebP, recognised from the first bytes and not from the declared type, 100 KB (102,400 bytes) at most. No SVG, no external URL.
+- **Stored in D1** next to the skill, no R2. The bytes are served only to the signed-in owner, with the recognised type, `nosniff` and `no-store`.
+- **Not a skill change.** Setting or removing it creates no version, does not touch the skill's `updatedAt`, and counts neither toward the plan's characters nor for the clean-up. The MCP tools do not return it.
+- **Undo.** Removing deletes the image at once. The page keeps the bytes until the user leaves it, so « Undo » saves them again.
+
 ## Web API (JSON, session cookie, same origin)
 
 | Method | Path | Body | Response |
 | --- | --- | --- | --- |
 | GET | `/api/me` | | `{ user: { id, email, name } }` or 401 |
-| GET | `/api/skills` | | `{ skills: [{ name, description, version, updatedAt }] }` (updatedAt desc) |
-| GET | `/api/skills/:name` | | `{ skill: { name, description, content, version, updatedAt } }` or 404 |
+| GET | `/api/skills` | | `{ skills: [{ name, description, version, updatedAt, image }] }` (updatedAt desc); `image` is the time its image was saved, or null |
+| GET | `/api/skills/:name` | | `{ skill: { name, description, content, version, updatedAt, image } }` or 404 |
 | PUT | `/api/skills/:name` | `{ content, note? }` | `{ skill, changed, version, diff }` (creates or updates, `source: "web"`) |
-| DELETE | `/api/skills/:name` | | `{ ok: true }` (skill, all versions and its state) |
+| DELETE | `/api/skills/:name` | | `{ ok: true }` (skill, all versions, its state and its image) |
+| GET | `/api/skills/:name/image` | | the image bytes, or 404 |
+| PUT | `/api/skills/:name/image` | the image bytes | `{ image }`, the time it was saved; 400 when it is not a PNG, JPEG or WebP, 413 above 100 KB |
+| DELETE | `/api/skills/:name/image` | | `{ ok: true }`, also when there was none |
 | GET | `/api/skills/:name/state` | | `{ state: { enabled, content, previous, revision, updatedAt } }`; `enabled` says whether the skill text has a `## State` section; never saved: `content` and `previous` `""`, `revision` 0, `updatedAt` null |
 | PUT | `/api/skills/:name/state` | `{ content, revision }` | `{ state, changed }`, or 409 `conflict` when `revision` is not the current one |
 | GET | `/api/skills/:name/versions` | | `{ versions: [{ version, source, note, createdAt }] }` (newest first) |

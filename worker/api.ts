@@ -2,6 +2,7 @@ import type { Env } from "./index";
 import { track } from "./analytics";
 import { addGrant, isAdmin, listGrants, removeGrant } from "./admin";
 import { billingAction, billingUsage } from "./billing";
+import { deleteImage, getImage, getImageDate, saveImage } from "./images";
 import { consent, validateRequest } from "./oauth";
 import {
   DomainError,
@@ -105,6 +106,30 @@ export async function handleApi(
       ]);
       return Response.json({ ok: true });
     }
+    const imageMatch = path.match(/^\/api\/skills\/([^/]+)\/image$/);
+    if (imageMatch) {
+      const name = decodeURIComponent(imageMatch[1]);
+      if (method === "GET") {
+        const image = await getImage(env.DB, user.id, name);
+        return new Response(image.data, { headers: { "content-type": image.type } });
+      }
+      if (method === "PUT") {
+        if (Number(request.headers.get("content-length")) > 102400)
+          throw new DomainError(413, "too_large", "The image must be 100 KB or smaller.");
+        return Response.json({
+          image: await saveImage(
+            env.DB,
+            user.id,
+            name,
+            new Uint8Array(await request.arrayBuffer()),
+          ),
+        });
+      }
+      if (method === "DELETE") {
+        await deleteImage(env.DB, user.id, name);
+        return Response.json({ ok: true });
+      }
+    }
     const stateMatch = path.match(/^\/api\/skills\/([^/]+)\/state$/);
     if (stateMatch) {
       const name = decodeURIComponent(stateMatch[1]);
@@ -125,7 +150,12 @@ export async function handleApi(
               : { versions: await listVersions(env.DB, user.id, name) },
           );
       } else if (method === "GET")
-        return Response.json({ skill: await getSkill(env.DB, user.id, name) });
+        return Response.json({
+          skill: {
+            ...(await getSkill(env.DB, user.id, name)),
+            image: await getImageDate(env.DB, user.id, name),
+          },
+        });
       else if (method === "PUT") {
         const data = await objectBody(request);
         const saved = await saveSkill(env.DB, user.id, name, data.content, "web", data.note);
