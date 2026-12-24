@@ -13,13 +13,16 @@ here=$(cd "$(dirname "$0")" && pwd)
 agent=$1 job=$2
 shift 2
 tasks=("$@")
-[ ${#tasks[@]} -eq 0 ] && tasks=(create-voice write-post feedback-new-version channel-feedback excerpts-off support-procedure skill-cleanup skill-state)
+if [ ${#tasks[@]} -eq 0 ]; then
+  tasks=(create-voice write-post feedback-new-version channel-feedback excerpts-off support-procedure skill-cleanup skill-state)
+  case "$agent" in claude-code|codex) tasks+=(agent-by-name);; esac
+fi
 extra=()
 case "$agent" in
   claude-code)
     CLAUDE_CODE_OAUTH_TOKEN=$(python3 -I -c 'import json,os;print(json.load(open(os.path.expanduser("~/.claude/.credentials.json")))["claudeAiOauth"]["accessToken"])')
     export CLAUDE_CODE_OAUTH_TOKEN CLAUDE_FORCE_OAUTH=1
-    extra=(-m "${MODEL:-anthropic/claude-sonnet-5-5}")
+    extra=(-m "${MODEL:-anthropic/claude-sonnet-5-6}")
     ;;
   codex)
     export CODEX_FORCE_AUTH_JSON=1

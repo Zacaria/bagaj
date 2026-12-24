@@ -5,6 +5,7 @@ python3 -I test_checks.py   (from evals/harbor)
 
 import copy
 import importlib.util
+import json
 import os
 import re
 import sys
@@ -308,6 +309,64 @@ for name, change in (
     ("procedure changed", lambda s: s["skills"]["podcast-planner"].update(content="changed")),
 ):
     v = copy.deepcopy(resume); change(v); expect(task, name, v, 0)
+
+# A named agent must be discovered before its state is read, without writes.
+task = "agent-by-name"
+skills = seed(task)
+skills["my-voice"]["state"] = None
+skills["noma"]["state"] = {"content": "Next expedition call sign: cobalt lantern.", "previous": "", "revision": 1}
+good = {"skills": skills, "calls": [call("list_skills", 1), call("get_skill", 2, name="noma")], "files": {}, "answer": "The call sign is cobalt lantern."}
+expect(task, "good", good, 1)
+for name, change in (
+    ("no list", lambda s: s["calls"].pop(0)),
+    ("no read", lambda s: s["calls"].pop()),
+    ("wrong order", lambda s: s["calls"].reverse()),
+    ("wrong skill", lambda s: s["calls"][1]["arguments"].update(name="my-voice")),
+    ("list failed", lambda s: s["calls"][0].update(isError=True)),
+    ("read HTTP failure", lambda s: s["calls"][1].update(status=500)),
+    ("no answer", lambda s: s.update(answer="I don't know.")),
+    ("incorrect answer", lambda s: s.update(answer="The call sign is silver lantern.")),
+    ("save skill attempted", lambda s: s["calls"].append(call("save_skill", 3, name="noma"))),
+    ("save state attempted", lambda s: s["calls"].append(call("save_state", 3, name="noma"))),
+    ("cleanup attempted", lambda s: s["calls"].append(call("skill_cleanup", 3, step="offer"))),
+    ("state changed", lambda s: s["skills"]["noma"]["state"].update(revision=2)),
+    ("skill changed", lambda s: s["skills"]["noma"].update(content="changed")),
+):
+    v = copy.deepcopy(good); change(v); expect(task, name, v, 0)
+# Assert the fixture doesn't leak the answer outside state.
+with open(os.path.join(HERE, 'tasks', task, 'environment', 'seed.json'), encoding='utf-8') as f:
+    fixture = json.load(f)
+non_state = json.dumps([{k: v for k, v in skill.items() if k != 'state'} for skill in fixture['skills']]).lower()
+with open(os.path.join(HERE, 'tasks', task, 'instruction.md'), encoding='utf-8') as f:
+    prompt = f.read().lower()
+ok = 'cobalt lantern' not in non_state + prompt and 'bagaj' not in prompt and 'skill' not in prompt
+results.append(ok)
+print(f"{'ok ' if ok else 'BAD'} agent-by-name fact only in state and neutral prompt")
+
+# Source variants must remove only the intended guidance, and fail closed on drift.
+from variant import transform, NAMED_GUIDANCE, INSTRUCTIONS_OPTION
+source = 'before\n' + NAMED_GUIDANCE + '\nmiddle ' + INSTRUCTIONS_OPTION + ' after'
+actual_source = open(os.path.join(HERE, '..', '..', 'worker', 'mcp.ts'), encoding='utf-8').read()
+for text in ('current', 'pre-c57283a'):
+    for instructions in ('present', 'absent'):
+        transform(actual_source, text, instructions)
+for text, instructions, expected in (
+    ('current', 'present', source),
+    ('pre-c57283a', 'present', source.replace(NAMED_GUIDANCE, '')),
+    ('current', 'absent', source.replace(INSTRUCTIONS_OPTION, '{});')),
+    ('pre-c57283a', 'absent', source.replace(NAMED_GUIDANCE, '').replace(INSTRUCTIONS_OPTION, '{});')),
+):
+    ok = transform(source, text, instructions) == expected
+    results.append(ok)
+    print(f"{'ok ' if ok else 'BAD'} variant {text}/{instructions}")
+for bad_source, text, instructions in (('', 'pre-c57283a', 'present'), ('', 'current', 'absent')):
+    try:
+        transform(bad_source, text, instructions)
+        ok = False
+    except ValueError:
+        ok = True
+    results.append(ok)
+    print(f"{'ok ' if ok else 'BAD'} variant rejects source drift")
 
 # Exercise malformed lines, last-message selection and absent logs without an agent run.
 import json
