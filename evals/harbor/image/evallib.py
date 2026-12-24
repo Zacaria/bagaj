@@ -2,7 +2,8 @@
 
 A task's tests/check.py defines `check(state) -> list[str]` (the failed rules) and calls
 `main(check)`. `state` is a plain dict so test_checks.py can grade synthetic variants:
-  skills: {name: {"description", "content", "version", "versions": [content v1, v2, ...]}}
+  skills: {name: {"description", "content", "version", "versions": [content v1, v2, ...],
+                  "state": {"content", "previous", "revision"} or None}}
   calls:  [{"tool", "arguments", "isError", "at"}] in call order (tools/call only)
   files:  {path: text} for the files a task asks the agent to write
   answer: final agent message from Claude Code or Codex JSONL, or '' when absent
@@ -57,7 +58,9 @@ def load(files=()):
             ).fetchall()
         except sqlite3.Error:
             continue
+        has_states = con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='skill_states'").fetchone()
         for sid, name, description, content, version in rows:
+            saved_state = con.execute("SELECT content,previous,revision FROM skill_states WHERE skillId=?", (sid,)).fetchone() if has_states else None
             versions = [
                 c
                 for (c,) in con.execute(
@@ -70,6 +73,7 @@ def load(files=()):
                 "content": content,
                 "version": version,
                 "versions": versions,
+                "state": dict(zip(("content", "previous", "revision"), saved_state)) if saved_state else None,
             }
     calls = []
     log = f"{STATE_DIR}/mcp.jsonl"

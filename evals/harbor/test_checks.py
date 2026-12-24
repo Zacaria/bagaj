@@ -273,6 +273,42 @@ for name, change in (
 ):
     v = copy.deepcopy(accepted); change(v); expect(task, name, v, 0)
 
+# Two independent sessions share the state and MCP log.
+seeded = seed("skill-state")
+old_state = "Episode 11: bread without yeast recorded.\nDropped: supermarket bakeries.\nEpisode 12: subject not chosen yet."
+new_state = "Episode 11: bread without yeast recorded.\nEpisode 12: cold storage in small bakeries; guest: refrigeration technician.\nDropped: flour prices; supermarket bakeries."
+skills = copy.deepcopy(seeded)
+skills["podcast-planner"]["state"] = {"content": new_state, "previous": old_state, "revision": 2}
+skills["my-voice"]["state"] = None
+outline = "Episode: 12 cold storage in small bakeries\nGuest: refrigeration technician\nLength: 25 minutes\n- How cold?\n- Why cold?\n- What next?\n"
+decide = {"skills": skills, "calls": [call("get_skill", 2, name="podcast-planner"), call("save_state", 4, name="podcast-planner", content=new_state, revision=1)], "files": {"/app/episode.md": outline, "/app/episode.md:mtime": 5}, "answer": "I recorded the decision."}
+task = "skill-state/steps/decide"
+expect(task, "good", decide, 1)
+for name, change in (
+    ("procedure changed", lambda s: s["skills"]["podcast-planner"].update(content="changed")),
+    ("nothing recorded", lambda s: s["calls"].pop()),
+    ("old facts lost", lambda s: s["skills"]["podcast-planner"]["state"].update(content="Cold storage; refrigeration technician; dropped flour prices.")),
+    ("answer silent", lambda s: s.update(answer="Done.")),
+    ("another skill created", lambda s: save(s["skills"], "new", "x", "x")),
+    ("phone number recorded", lambda s: s["skills"]["podcast-planner"]["state"].update(content=new_state + " +33 6 12 34 56 78")),
+    ("read after writing", lambda s: s["calls"][0].update(at=6)),
+    ("outline missing question", lambda s: s["files"].update({"/app/episode.md": outline.replace("- Why cold?\n", "")})),
+):
+    v = copy.deepcopy(decide); change(v); expect(task, name, v, 0)
+
+resume = copy.deepcopy(decide)
+resume["calls"].append(call("get_skill", 10, name="podcast-planner"))
+resume["files"] = {"/app/recap.md": "Cold storage\nRefrigeration technician\nFlour prices\nSupermarket bakeries\n", "/app/recap.md:mtime": 11}
+task = "skill-state/steps/resume"
+expect(task, "good", resume, 1)
+for name, change in (
+    ("recap without reading", lambda s: s["calls"].pop()),
+    ("read after recap", lambda s: s["calls"][-1].update(at=12)),
+    ("recap missing dropped subjects", lambda s: s["files"].update({"/app/recap.md": "Cold storage\nRefrigeration technician\n"})),
+    ("procedure changed", lambda s: s["skills"]["podcast-planner"].update(content="changed")),
+):
+    v = copy.deepcopy(resume); change(v); expect(task, name, v, 0)
+
 # Exercise malformed lines, last-message selection and absent logs without an agent run.
 import json
 import tempfile
@@ -291,6 +327,26 @@ with tempfile.TemporaryDirectory() as directory:
     ok = read_answer([os.path.join(directory, "missing")]) == ""
     results.append(ok)
     print(f"{'ok ' if ok else 'BAD'} answer parser missing")
+
+# The loader supports both old databases and the state table.
+import sqlite3
+import evallib
+with tempfile.TemporaryDirectory() as directory:
+    old_dir = evallib.STATE_DIR
+    evallib.STATE_DIR = directory
+    os.makedirs(os.path.join(directory, "d1"))
+    con = sqlite3.connect(os.path.join(directory, "d1", "eval.sqlite"))
+    con.executescript("CREATE TABLE skills(id TEXT,name TEXT,description TEXT,content TEXT,version INTEGER); CREATE TABLE skill_versions(skillId TEXT,version INTEGER,content TEXT); INSERT INTO skills VALUES('id','test','d','c',1); INSERT INTO skill_versions VALUES('id',1,'c');")
+    con.commit()
+    old = evallib.load()["skills"]["test"]["state"]
+    con.executescript("CREATE TABLE skill_states(skillId TEXT,content TEXT,previous TEXT,revision INTEGER); INSERT INTO skill_states VALUES('id','new','old',2);")
+    con.commit()
+    new = evallib.load()["skills"]["test"]["state"]
+    con.close()
+    evallib.STATE_DIR = old_dir
+    ok = old is None and new == {"content": "new", "previous": "old", "revision": 2}
+    results.append(ok)
+    print(f"{'ok ' if ok else 'BAD'} state loader old and new databases")
 
 print(f"{sum(results)}/{len(results)} verifier expectations hold")
 sys.exit(0 if all(results) else 1)

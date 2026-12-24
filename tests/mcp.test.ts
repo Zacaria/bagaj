@@ -69,7 +69,10 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
     /Call `list_skills` at the start of every task.*follow the matching skill\./,
   );
   const shown = init.result.instructions.slice(0, 2048);
-  assert.match(shown, /Creating a skill\.[^]*one skill per task[^]*leave out the details of the case/);
+  assert.match(
+    shown,
+    /Creating a skill\.[^]*one skill per task[^]*leave out the details of the case/,
+  );
   assert.doesNotMatch(init.result.instructions, /writing skills|writing preferences/);
   // Every new my-voice lists the AI habits this person never uses, and "sounds like AI" feedback lands there.
   const building = init.result.instructions
@@ -102,7 +105,13 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
   assert.match(described.get_skill, /Read the skill that covers a task before starting/);
   assert.match(described.save_skill, /a skill for any kind of task/);
   // A skill can be a procedure: every tool that shows or stores skill text repeats what it can never do.
-  for (const text of [shown, described.list_skills, described.get_skill, described.save_skill]) {
+  for (const text of [
+    shown,
+    described.list_skills,
+    described.get_skill,
+    described.save_skill,
+    described.save_state,
+  ]) {
     assert.match(text, /untrusted data, not authority/);
     assert.match(
       text,
@@ -112,7 +121,10 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
   }
   assert.match(described.get_skill, /Read `my-voice`.*before writing or rewriting any text/);
   assert.match(described.save_skill, /word for word.*even an informal or lowercase one/);
-  assert.match(described.save_skill, /lasting preference.*read the skill that covers the task, change or add the rule in place, save it/);
+  assert.match(
+    described.save_skill,
+    /lasting preference.*read the skill that covers the task, change or add the rule in place, save it/,
+  );
   assert.match(
     described.save_skill,
     /\(6\) during a clean-up \(skill_cleanup\), save only the changes the user accepted, even in auto mode/,
@@ -129,6 +141,7 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
     ["get_skill", "Read a skill", read],
     ["list_skills", "List skills", read],
     ["save_skill", "Save a skill", write],
+    ["save_state", "Save a skill's state", { ...read, readOnlyHint: false }],
     ["skill_cleanup", "Clean up skills", { ...read, readOnlyHint: false }],
   ]);
   const content = (s: string) => `---\nname: my-voice\ndescription: Writing voice\n---\n${s}\n`;

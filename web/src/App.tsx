@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -16,6 +17,7 @@ import {
   useLocation,
   useNavigate,
   useParams,
+  useSearchParams,
 } from "react-router";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, Copy, MoreHorizontal, Plus } from "lucide-react";
@@ -34,6 +36,7 @@ import {
   type Grant,
   type Settings,
   type Skill,
+  type SkillState,
   type SkillSummary,
   type User,
   type Usage,
@@ -513,13 +516,246 @@ function Preview({ content }: { content: string }) {
     </div>
   );
 }
+function EditorSkeleton({ title = false }: { title?: boolean }) {
+  return (
+    <div aria-busy="true" aria-label="Loading" role="status">
+      {title && <div className="skeleton skeleton-title" />}
+      <div className="editor-box skeleton-editor">
+        <div className="editor-toolbar">
+          <span className="skeleton skeleton-line short" />
+        </div>
+        <div className="skeleton-lines">
+          <span className="skeleton skeleton-line" />
+          <span className="skeleton skeleton-line" />
+          <span className="skeleton skeleton-line short" />
+        </div>
+      </div>
+    </div>
+  );
+}
+function SkillStateTab({
+  name,
+  version,
+  open,
+  onAddSection,
+}: {
+  name: string;
+  version: number;
+  open: boolean;
+  onAddSection: () => void;
+}) {
+  const [state, setState] = useState<SkillState | null>(null);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<"saved" | "cleared" | "restored" | null>(null);
+  const [conflict, setConflict] = useState<"draft" | "action" | null>(null);
+  const [retry, setRetry] = useState(0);
+  const snapshot = useRef({ state, draft });
+  if (state) snapshot.current = { state, draft };
+  // Read again each time the tab opens: the AI may have saved in between. An unsaved draft is kept.
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    const before = snapshot.current;
+    setState(null);
+    setError("");
+    api
+      .state(name)
+      .then(({ state: next }) => {
+        if (!active) return;
+        setState(next);
+        if (before.state && before.draft !== before.state.content) {
+          setDraft(before.draft);
+          if (before.state.revision !== next.revision) setConflict("draft");
+        } else setDraft(next.content);
+      })
+      .catch((e) => {
+        if (active) setError(message(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [name, version, open, retry]);
+  async function save(text: string, action: "saved" | "cleared" | "restored") {
+    if (!state) return;
+    setBusy(true);
+    setError("");
+    setNotice(null);
+    setConflict(null);
+    try {
+      const result = await api.saveState(name, text, state.revision);
+      setState(result.state);
+      setDraft(result.state.content);
+      setNotice(action);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        try {
+          const { state: next } = await api.state(name);
+          setState(next);
+          if (action !== "saved") setDraft(next.content);
+          setConflict(action === "saved" ? "draft" : "action");
+        } catch (fetchError) {
+          setError(message(fetchError));
+        }
+      } else setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!state)
+    return error ? (
+      <>
+        <ErrorLine error={error} />
+        <Button onClick={() => setRetry(retry + 1)}>Try again</Button>
+      </>
+    ) : (
+      <EditorSkeleton />
+    );
+  const bytes = new TextEncoder().encode(draft).length;
+  const changed = draft !== state.content;
+  return (
+    <div className="state-tab">
+      <p className="muted state-intro">
+        Where things stand for this skill. Your AI reads it before the task and updates it when you
+        decide something. Saving it creates no new version.
+      </p>
+      {!state.enabled && !state.content && !state.previous && !changed && !conflict ? (
+        <Card className="empty">
+          <h2>This skill keeps no state.</h2>
+          <p>
+            Add a “State” section to the skill to say what your AI should keep from one conversation
+            to the next.
+          </p>
+          <Button onClick={onAddSection}>Add the section</Button>
+        </Card>
+      ) : (
+        <>
+          {!state.enabled && (
+            <p className="hint state-hint">
+              The skill no longer has a “## State” section, so your AI does not read this text.
+            </p>
+          )}
+          <div className="editor-box">
+            <div className="editor-toolbar">
+              <span className="mono">State</span>
+              <span className="state-meta">
+                <span>
+                  {state.updatedAt !== null
+                    ? `saved ${relative(state.updatedAt)}`
+                    : "nothing recorded yet"}
+                </span>
+                <span className={bytes > 8192 ? "danger-text" : ""}>
+                  {(bytes / 1024).toFixed(1)} / 8 KB
+                </span>
+              </span>
+            </div>
+            <Textarea
+              disabled={busy}
+              aria-label="State of the skill"
+              className="editor state-editor"
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setNotice(null);
+              }}
+              placeholder="Nothing recorded yet. Your AI fills this in as you decide things, or you can write it here."
+            />
+          </div>
+          {conflict && (
+            <>
+              <p className="error" role="alert">
+                {conflict === "draft"
+                  ? "This state was changed elsewhere while you were editing. Your text is still in the editor; the newer one is below. Save again to replace it."
+                  : "This state was changed elsewhere. Here is the newer text."}
+              </p>
+              {conflict === "draft" && <pre className="full-text">{state.content}</pre>}
+            </>
+          )}
+          <ErrorLine error={error} />
+          <div className="save-row state-actions">
+            {changed ? (
+              <>
+                <Button disabled={busy || bytes > 8192} onClick={() => void save(draft, "saved")}>
+                  Save state
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setDraft(state.content);
+                    setConflict(null);
+                    setNotice(null);
+                  }}
+                >
+                  Discard changes
+                </Button>
+              </>
+            ) : (
+              <>
+                {state.previous && (
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => void save(state.previous, "restored")}
+                  >
+                    Restore previous text
+                  </Button>
+                )}
+                {state.content && (
+                  <Button variant="ghost" disabled={busy} onClick={() => void save("", "cleared")}>
+                    Clear
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+          {notice && (
+            <div className="saved state-status" role="status">
+              <Check size={16} />{" "}
+              {notice === "saved"
+                ? "State saved"
+                : notice === "cleared"
+                  ? "State cleared"
+                  : "Previous text restored"}
+              {notice !== "saved" && (
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => void save(state.previous, "restored")}
+                >
+                  Undo
+                </Button>
+              )}
+            </div>
+          )}
+          {state.previous && (
+            <details className="state-previous">
+              <summary>Previous text</summary>
+              <pre className="full-text">{state.previous}</pre>
+            </details>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
 function SkillDetail() {
   const { name = "" } = useParams();
   const navigate = useNavigate();
   const [skill, setSkill] = useState<Skill | null>(null);
   const [content, setContent] = useState("");
   const [note, setNote] = useState("");
-  const [tab, setTab] = useState<"write" | "history">("write");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const tab = requestedTab === "state" || requestedTab === "history" ? requestedTab : "write";
+  function setTab(next: "write" | "state" | "history") {
+    const params = new URLSearchParams(searchParams);
+    if (next === "write") params.delete("tab");
+    else params.set("tab", next);
+    setSearchParams(params);
+  }
+  const [focusEditor, setFocusEditor] = useState(false);
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -539,6 +775,12 @@ function SkillDetail() {
       })
       .catch((e) => setError(message(e)));
   }, [name]);
+  useEffect(() => {
+    if (focusEditor && tab === "write" && !preview) {
+      document.querySelector<HTMLTextAreaElement>('[aria-label="SKILL.md content"]')?.focus();
+      setFocusEditor(false);
+    }
+  }, [focusEditor, tab, preview]);
   useEffect(() => {
     if (tab !== "history") return;
     setHistoryLoading(true);
@@ -560,7 +802,7 @@ function SkillDetail() {
           <ArrowLeft size={15} /> Skills
         </Link>
         <ErrorLine error={error} />
-        {!error && <p>Loading skill…</p>}
+        {!error && <EditorSkeleton title />}
       </>
     );
   async function save() {
@@ -617,7 +859,7 @@ function SkillDetail() {
             <AlertDialog.Content className="dialog">
               <AlertDialog.Title>Delete {skill.name}?</AlertDialog.Title>
               <AlertDialog.Description>
-                This permanently deletes the skill and all its versions.
+                This permanently deletes the skill, all its versions and its state.
               </AlertDialog.Description>
               <ErrorLine error={error} />
               <div className="dialog-actions">
@@ -646,16 +888,58 @@ function SkillDetail() {
         </AlertDialog.Root>
       </div>
       <div className="tab-row main-tabs" role="tablist" aria-label="Skill sections">
-        <button role="tab" aria-selected={tab === "write"} onClick={() => setTab("write")}>
-          Write
-        </button>
-        <button role="tab" aria-selected={tab === "history"} onClick={() => setTab("history")}>
-          History
-        </button>
+        {(["write", "state", "history"] as const).map((item, index, tabs) => (
+          <button
+            key={item}
+            id={`skill-tab-${item}`}
+            role="tab"
+            aria-selected={tab === item}
+            aria-controls={`skill-panel-${item}`}
+            tabIndex={tab === item ? 0 : -1}
+            onClick={() => setTab(item)}
+            onKeyDown={(event) => {
+              let next = index;
+              if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+              else if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
+              else if (event.key === "Home") next = 0;
+              else if (event.key === "End") next = tabs.length - 1;
+              else return;
+              event.preventDefault();
+              setTab(tabs[next]);
+              document.getElementById(`skill-tab-${tabs[next]}`)?.focus();
+            }}
+          >
+            {item[0].toUpperCase() + item.slice(1)}
+          </button>
+        ))}
       </div>
       <ErrorLine error={error} />
+      <div
+        role="tabpanel"
+        id="skill-panel-state"
+        aria-labelledby="skill-tab-state"
+        hidden={tab !== "state"}
+      >
+        <SkillStateTab
+          key={name}
+          name={name}
+          version={skill.version}
+          open={tab === "state"}
+          onAddSection={() => {
+            setContent((current) =>
+              /^##[ \t]+State[ \t]*#*[ \t]*\r?$/im.test(current)
+                ? current
+                : current.replace(/[\r\n]*$/, "") +
+                  "\n## State\nKeep what is done, what is planned and what I decided.\n",
+            );
+            setPreview(false);
+            setFocusEditor(true);
+            setTab("write");
+          }}
+        />
+      </div>
       {tab === "write" ? (
-        <>
+        <div role="tabpanel" id="skill-panel-write" aria-labelledby="skill-tab-write">
           <div className="editor-box">
             <div className="editor-toolbar">
               <span className="mono">SKILL.md</span>
@@ -703,35 +987,52 @@ function SkillDetail() {
               {result.diff && <DiffView diff={result.diff} />}
             </motion.div>
           )}
-        </>
-      ) : (
-        <div className="history-grid">
+        </div>
+      ) : tab === "history" ? (
+        <div
+          className="history-grid"
+          role="tabpanel"
+          id="skill-panel-history"
+          aria-labelledby="skill-tab-history"
+        >
           <div className="version-list">
-            {historyLoading && <p className="muted">Loading history…</p>}
-            {versions.map((v) => (
-              <button
-                className={`version-item ${selected?.version === v.version ? "selected" : ""}`}
-                key={v.version}
-                onClick={() => {
-                  setError("");
-                  setFull(false);
-                  api
-                    .version(name, v.version)
-                    .then((r) => setSelected(r.version))
-                    .catch((e) => setError(message(e)));
-                }}
+            {historyLoading && (
+              <div
+                aria-busy="true"
+                aria-label="Loading history"
+                role="status"
+                className="history-skeleton"
               >
-                <div>
-                  <strong>v{v.version}</strong>{" "}
-                  <Badge>{v.source === "mcp" ? "from your AI" : "edited here"}</Badge>
-                </div>
-                {v.note && <p>{v.note}</p>}
-                <span className="meta">{relative(v.createdAt)}</span>
-              </button>
-            ))}
+                <span className="skeleton skeleton-line" />
+                <span className="skeleton skeleton-line" />
+                <span className="skeleton skeleton-line short" />
+              </div>
+            )}
+            {!historyLoading &&
+              versions.map((v) => (
+                <button
+                  className={`version-item ${selected?.version === v.version ? "selected" : ""}`}
+                  key={v.version}
+                  onClick={() => {
+                    setError("");
+                    setFull(false);
+                    api
+                      .version(name, v.version)
+                      .then((r) => setSelected(r.version))
+                      .catch((e) => setError(message(e)));
+                  }}
+                >
+                  <div>
+                    <strong>v{v.version}</strong>{" "}
+                    <Badge>{v.source === "mcp" ? "from your AI" : "edited here"}</Badge>
+                  </div>
+                  {v.note && <p>{v.note}</p>}
+                  <span className="meta">{relative(v.createdAt)}</span>
+                </button>
+              ))}
           </div>
           <div className="history-detail">
-            {selected && (
+            {!historyLoading && selected && (
               <>
                 <div className="history-toolbar">
                   <div>
@@ -751,7 +1052,7 @@ function SkillDetail() {
             )}
           </div>
         </div>
-      )}
+      ) : null}
     </>
   );
 }

@@ -7,6 +7,13 @@ export type Skill = {
   version: number;
   updatedAt: number;
 };
+export type SkillState = {
+  enabled: boolean;
+  content: string;
+  previous: string;
+  revision: number;
+  updatedAt: number | null;
+};
 export type SkillSummary = Omit<Skill, "content">;
 export type VersionSummary = {
   version: number;
@@ -122,6 +129,12 @@ export const api = {
   signOut: () => request<unknown>("/api/auth/sign-out", "POST", {}, { keepalive: true }),
   skills: () => request<{ skills: SkillSummary[] }>("/api/skills"),
   skill: (name: string) => request<{ skill: Skill }>(skillPath(name)),
+  state: (name: string) => request<{ state: SkillState }>(`${skillPath(name)}/state`),
+  saveState: (name: string, content: string, revision: number) =>
+    request<{ state: SkillState; changed: boolean }>(`${skillPath(name)}/state`, "PUT", {
+      content,
+      revision,
+    }),
   saveSkill: (name: string, content: string, note?: string) =>
     request<{ skill: Skill; changed: boolean; version: number; diff: string }>(
       skillPath(name),

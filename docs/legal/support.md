@@ -4,7 +4,7 @@ Questions, bugs or something that does not work with your agent: write to **z@ha
 
 ## Delete your account
 
-Send an email to z@havesomecode.io from the address you signed up with, with the subject "Delete my Bagaj account". We delete your account email and name, skills, version history, settings and sign-in sessions. We may keep the identification data that French law requires hosting providers to keep, for the period the law sets.
+Send an email to z@havesomecode.io from the address you signed up with, with the subject "Delete my Bagaj account". We delete your account email and name, skills, their state and version history, settings and sign-in sessions. We may keep the identification data that French law requires hosting providers to keep, for the period the law sets.
 
 ## More
 

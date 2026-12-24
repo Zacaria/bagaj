@@ -422,6 +422,85 @@ pre {
 .main-tabs {
   margin-bottom: 24px;
 }
+.main-tabs button,
+.state-tab .button,
+.state-previous summary {
+  min-height: 44px;
+}
+.state-intro {
+  margin-bottom: 20px;
+}
+.state-hint {
+  margin: 0 0 14px;
+}
+.state-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px 16px;
+  text-align: right;
+}
+.editor-box .state-editor {
+  min-height: 240px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.state-status {
+  flex-wrap: wrap;
+}
+.state-previous {
+  margin-top: 20px;
+}
+.state-previous summary {
+  display: list-item;
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--paper-dim);
+}
+.skeleton {
+  display: block;
+  background: var(--ink-3);
+  animation: skeleton-pulse 3s ease-in-out infinite;
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+.skeleton-title {
+  width: 40%;
+  height: 36px;
+  margin: 0 0 40px;
+}
+.skeleton-editor .editor-toolbar {
+  min-height: 48px;
+}
+.skeleton-lines {
+  min-height: 240px;
+  padding: 22px;
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+.skeleton-line {
+  height: 12px;
+  width: 80%;
+}
+.skeleton-line.short {
+  width: 30%;
+}
+.history-skeleton {
+  width: 100%;
+  padding: 14px;
+  display: grid;
+  gap: 20px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation-duration: 3s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
 .editor-box {
   border: 1px solid var(--line);
   border-radius: 0;

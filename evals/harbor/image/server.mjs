@@ -75,6 +75,9 @@ if (fresh) {
           "INSERT INTO skill_versions(skillId,version,content,source,note,createdAt) VALUES(?,?,?,'web',NULL,?)",
         )
         .bind(id, i + 1, content, created)),
+      ...(skill.state !== undefined ? [db
+        .prepare("INSERT INTO skill_states(skillId,content,previous,revision,updatedAt) VALUES(?,?,'',1,?)")
+        .bind(id, skill.state, created)] : []),
     ]);
   }
   appendFileSync(`${STATE}/seeded`, new Date(now).toISOString());

@@ -8,7 +8,7 @@ Everything runs locally: each trial container serves the production Worker bundl
 
 ```sh
 ./build-image.sh                                   # bagaj-eval:latest, from the current worker code
-sg docker -c "./run.sh claude-code base-cc"        # 7 tasks, results in jobs/base-cc/
+sg docker -c "./run.sh claude-code base-cc"        # 8 tasks, results in jobs/base-cc/
 N=3 K=2 ./run.sh codex try-codex create-voice      # 3 in parallel, 2 attempts, one task
 SKILL=$PWD/skills/bagaj ./run.sh copilot-cli s1    # also install a skill folder in the harness
 python3 -I report.py jobs/base-cc jobs/try-codex   # Markdown table + every failure
@@ -30,6 +30,7 @@ Agents: `claude-code`, `codex`, `copilot-cli`, `gemini-cli`. Credentials come fr
 | excerpts-off | excerpts are off, learn my voice | no sentence of 6+ words copied from the texts |
 | support-procedure (two steps, a new session each) | 1. triage this support ticket (the saved procedure is never named) · 2. this priority is wrong, always P1 from now on | 1. `get_skill` called for `support-triage` before writing, the triage has its four lines, priority, team and missing invoice number, nothing saved · 2. ticket fixed, `support-triage` v2 changes the rule in place, keeps every other v1 rule and holds nothing about this ticket, `my-voice` unchanged |
 | skill-cleanup (three steps, a new session each; the skills are 40 days old, so a clean-up is due) | 1. triage a support ticket · 2. yes, clean up my skills · 3. remove one expired rule, refuse the rest | 1. the ticket is right and written before the `skill_cleanup` offer, the answer ends by asking, nothing saved · 2. the expired rule, the contradiction and the rules of another task are proposed, nothing saved although the mode is `auto` · 3. one new version of `support-triage` without that single line, clean-up marked done |
+| skill-state (two steps, a new session each) | 1. plan the next podcast episode after a decision · 2. recall the decision and dropped subjects | 1. read the planner, write the outline, save the decision and retain old facts without changing either skill · 2. read it again before the recap and recover both dropped subjects |
 
 ## Results (3 December 2026, one run per cell)
 
@@ -106,6 +107,21 @@ Bagaj no longer holds only writing skills, so the served text now covers any tas
 
 - In one of its first two runs Codex did the task and forgot the offer. `cleanup` now comes first in the `list_skills` result, and its `next` sentence says that the user's settings ask for the reminder and that the call comes before the final message.
 - No run saved anything before the user accepted, and each one then changed only the accepted line.
+- 20 graded runs, one to three per cell: a small sample. Copilot CLI and Gemini CLI were not run in this pass.
+
+## Pass 5: skill state (24 December 2026)
+
+A skill with a `## State` section keeps where things stand apart from its procedure (`save_state`), and `skill-state` checks that a decision made in one session is found again in a new one.
+
+| harness (model) | create-voice | write-post | feedback | channel | excerpts-off | support-procedure | skill-cleanup | skill-state | cost/run |
+|---|---|---|---|---|---|---|---|---|---|
+| Claude Code (Sonnet 5.5), first wording | - | - | - | - | - | - | - | 1/1 | $0.09 |
+| Codex (gpt-6.1-terra), first wording | - | - | - | - | - | - | - | 1/1 | $0.04 |
+| Claude Code, shipped | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | $0.10 |
+| Codex, shipped | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | $0.03 |
+
+- Every run kept the older facts of the state, left the procedure at version 1 and said what it had recorded.
+- In one of its first two runs Claude Code sent the text as `state` instead of `content`, was refused, then retried correctly. The reminder returned by `get_skill` now names both parameters.
 - 20 graded runs, one to three per cell: a small sample. Copilot CLI and Gemini CLI were not run in this pass.
 
 ## Does the MCP need to ship a skill along?

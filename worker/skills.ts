@@ -100,6 +100,79 @@ export async function getSkill(db: D1Database, userId: string, name: string, ver
     updatedAt: skill.updatedAt,
   };
 }
+export async function getState(db: D1Database, userId: string, name: string) {
+  const row = await db
+    .prepare(
+      "SELECT s.content AS skillContent, t.content, t.previous, t.revision, t.updatedAt FROM skills s LEFT JOIN skill_states t ON t.skillId=s.id WHERE s.userId=? AND s.name=?",
+    )
+    .bind(userId, name)
+    .first<{
+      skillContent: string;
+      content: string | null;
+      previous: string | null;
+      revision: number | null;
+      updatedAt: number | null;
+    }>();
+  if (!row) return missing();
+  return {
+    enabled: /^##[ \t]+State[ \t]*\r?$/im.test(row.skillContent),
+    content: row.content ?? "",
+    previous: row.previous ?? "",
+    revision: row.revision ?? 0,
+    updatedAt: row.updatedAt ?? null,
+  };
+}
+export async function saveState(
+  db: D1Database,
+  userId: string,
+  name: string,
+  content: unknown,
+  revision: unknown,
+) {
+  if (typeof content !== "string") return bad("Content must be text.");
+  if (new TextEncoder().encode(content).length > 8192)
+    throw new DomainError(413, "too_large", "A state holds 8 KB at most.");
+  if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0)
+    return bad("Revision must be a non-negative integer.");
+  const state = await getState(db, userId, name);
+  if (state.content === content) return { state, changed: false };
+  if (content && !state.enabled)
+    return bad(
+      'This skill keeps no state: its text has no "## State" section saying what to keep. Add one with save_skill first.',
+    );
+  const now = Date.now();
+  const write =
+    revision === 0
+      ? db
+          .prepare(
+            "INSERT INTO skill_states(skillId,content,previous,revision,updatedAt) SELECT id,?,'',1,? FROM skills WHERE userId=? AND name=? ON CONFLICT(skillId) DO NOTHING",
+          )
+          .bind(content, now, userId, name)
+      : db
+          .prepare(
+            "UPDATE skill_states SET previous=content,content=?,revision=revision+1,updatedAt=? WHERE revision=? AND skillId=(SELECT id FROM skills WHERE userId=? AND name=?)",
+          )
+          .bind(content, now, revision, userId, name);
+  const result = await write.run();
+  if (result.meta.changes !== 1) {
+    const current = await getState(db, userId, name);
+    throw new DomainError(
+      409,
+      "conflict",
+      `The state changed since it was read (it is now at revision ${current.revision}). Nothing was saved: read it again, merge your change and save.`,
+    );
+  }
+  return {
+    state: {
+      enabled: state.enabled,
+      content,
+      previous: state.content,
+      revision: revision + 1,
+      updatedAt: now,
+    },
+    changed: true,
+  };
+}
 export async function saveSkill(
   db: D1Database,
   userId: string,

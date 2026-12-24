@@ -7,6 +7,8 @@ import {
   DomainError,
   deleteSkill,
   getSettings,
+  getState,
+  saveState,
   getSkill,
   getVersion,
   listSkills,
@@ -102,6 +104,15 @@ export async function handleApi(
         ),
       ]);
       return Response.json({ ok: true });
+    }
+    const stateMatch = path.match(/^\/api\/skills\/([^/]+)\/state$/);
+    if (stateMatch) {
+      const name = decodeURIComponent(stateMatch[1]);
+      if (method === "GET") return Response.json({ state: await getState(env.DB, user.id, name) });
+      if (method === "PUT") {
+        const data = await objectBody(request);
+        return Response.json(await saveState(env.DB, user.id, name, data.content, data.revision));
+      }
     }
     const match = path.match(/^\/api\/skills\/([^/]+)(?:\/versions(?:\/(\d+))?)?$/);
     if (match) {

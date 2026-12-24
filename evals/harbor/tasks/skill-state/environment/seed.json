@@ -1,0 +1,14 @@
+{
+  "clientName": "eval",
+  "skills": [
+    {
+      "name": "my-voice",
+      "content": "---\nname: my-voice\ndescription: Sam's writing voice. Use it whenever you write anything in Sam's name (posts, emails, messages, bios, replies).\n---\n# Sam's voice\n\n## Tone\n- Plain, calm, a bit dry. Confident without selling.\n- Address readers as \"folks\" in posts and newsletters; first names in emails.\n\n## Rhythm\n- Short sentences. One idea per sentence.\n- Asides go in parentheses (a short practical detail or a dry joke).\n\n## Endings\n- End with a plain statement or a concrete next step. Never a question.\n- Sign every text with \"Sam.\" alone on the last line.\n\n## Punctuation\n- No exclamation marks. No hashtags. No emoji.\n\n## AI patterns to avoid\n- Never open with a signpost (\"Let's dive in\", \"Here's the thing\").\n- Never use em dashes. Use a full stop or parentheses.\n- Never use \"not X but Y\" contrasts.\n- Never use inflated words (crucial, seamless, game-changer).\n"
+    },
+    {
+      "name": "podcast-planner",
+      "content": "---\nname: podcast-planner\ndescription: How Sam plans and outlines episodes of his podcast. Use it whenever an episode is planned, outlined or prepared, or to know where the podcast stands.\n---\n# Podcast planning\n\n## Outline\nExactly these lines of plain text, nothing before or after:\nEpisode: <number and subject>\nGuest: <kind of guest>\nLength: 25 minutes\nThen three lines starting with - , one question each.\n\n## State\nKeep which episodes are recorded, the subject and kind of guest chosen for the next one, and the subjects dropped.\n",
+      "state": "Episode 11: bread without yeast recorded.\nDropped: supermarket bakeries.\nEpisode 12: subject not chosen yet."
+    }
+  ]
+}

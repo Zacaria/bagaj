@@ -1,0 +1,1 @@
+For the next episode of my podcast, let's go with cold storage in small bakeries. Invite a refrigeration technician rather than a baker. Drop the idea about flour prices. Write the outline in /app/episode.md.

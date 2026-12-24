@@ -158,7 +158,7 @@ Google's own rules ask for the same disclosure: "You must disclose all user data
 
 | Data | Actual retention | Evidence | Stated in the privacy page? |
 |---|---|---|---|
-| Account, skills, versions, settings | Until deletion | Schema, `ON DELETE CASCADE` on every user table | Yes |
+| Account, skills, versions, settings, skill state (current text and the one before) | Until deletion | Schema, `ON DELETE CASCADE` on every user table | Yes |
 | Sign-in session (with IP and user agent) | Expires 7 days after last use | No session setting in `worker/index.ts`; Better Auth default: "The session expires after 7 days by default" and is extended when used (<https://www.better-auth.com/docs/concepts/session-management>) | Says only "sessions expire" |
 | Access tokens / refresh tokens | 1 hour / 60 days | `worker/oauth.ts` lines 276–290 | Yes |
 | Request logs (Cloudflare Workers Logs) | 3 days on Workers Free, 7 days on Workers Paid. The page announces a pricing change from 1 December 2026; recheck the retention figure before printing it. | <https://developers.cloudflare.com/workers/observability/logs/workers-logs/>; `observability.enabled: true` in `wrangler.jsonc` | Says "kept by Cloudflare under its own retention rules" |
@@ -416,7 +416,7 @@ Controller: [legal name and address, see L1], trading as HaveSomeCode. Contact: 
 | Purpose | Create the account, sign the user in, answer requests | Store the user's skills and serve them to the AI apps the user connects | Keep sessions, protect accounts, diagnose errors |
 | Legal basis | Contract (Art. 6(1)(b)) | Contract (Art. 6(1)(b)) | Legitimate interest (Art. 6(1)(f)) |
 | People | Users | Users; other people a user mentions in a skill | Users and visitors |
-| Data | Name, email, password hash, Google account identifier and profile picture, settings | Skill text and version history, connected app name, connection date, last-used date, hashed tokens | Session IP address and user agent, Cloudflare request logs |
+| Data | Name, email, password hash, Google account identifier and profile picture, settings | Skill text, version history and state, connected app name, connection date, last-used date, hashed tokens | Session IP address and user agent, Cloudflare request logs |
 | Recipients | Cloudflare (processor); Google when the user chooses Google sign-in | Cloudflare (processor); the AI provider the user connects | Cloudflare (processor) |
 | Transfers outside the EU | Cloudflare, Inc. (US): Data Privacy Framework and standard contractual clauses in Cloudflare's DPA | Same; AI provider in the US at the user's request | Same |
 | Retention | Until account deletion [plus any legal retention, question 1] | Until the user deletes the skill or the account; access tokens 1 hour, refresh tokens 60 days | Sessions 7 days after last use; logs 3 days |

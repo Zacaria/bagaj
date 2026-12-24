@@ -1,0 +1,39 @@
+schema_version = "1.4"
+artifacts = []
+
+[task]
+name = "bagaj/skill-state"
+version = "1.0.0"
+description = "A podcast decision is recorded and recalled in a new session."
+authors = []
+keywords = ["bagaj", "mcp"]
+
+[metadata]
+
+[verifier]
+timeout_sec = 60.0
+environment_mode = "shared"
+
+[[steps]]
+name = "decide"
+
+[[steps]]
+name = "resume"
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+workdir = "/app"
+
+[environment.healthcheck]
+command = "curl -s -o /dev/null localhost:8787/mcp"
+interval_sec = 2.0
+
+[[environment.mcp_servers]]
+name = "bagaj"
+transport = "streamable-http"
+url = "http://localhost:8787/mcp"
