@@ -1,0 +1,33 @@
+schema_version = "1.4"
+artifacts = []
+
+[task]
+name = "bagaj/agent-by-name"
+version = "1.0.0"
+description = "Find a named agent and recall a fact from its state."
+authors = []
+keywords = ["bagaj", "mcp"]
+
+[metadata]
+
+[verifier]
+timeout_sec = 60.0
+environment_mode = "shared"
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+workdir = "/app"
+
+[environment.healthcheck]
+command = "curl -s -o /dev/null localhost:8787/mcp"
+interval_sec = 2.0
+
+[[environment.mcp_servers]]
+name = "bagaj"
+transport = "streamable-http"
+url = "http://localhost:8787/mcp"

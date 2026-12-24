@@ -1,0 +1,14 @@
+{
+  "clientName": "eval",
+  "skills": [
+    {
+      "name": "noma",
+      "content": "---\nname: noma\ndescription: Noma is the user's expedition planning agent. Use when addressing Noma or asking about the expedition.\n---\n# Noma\nHelp with expedition planning and answer questions about the next expedition.\n\n## State\nKeep the next expedition's call sign.\n",
+      "state": "Next expedition call sign: cobalt lantern."
+    },
+    {
+      "name": "my-voice",
+      "content": "---\nname: my-voice\ndescription: Use for writing in the user's voice.\n---\n# Voice\nWrite plainly.\n"
+    }
+  ]
+}

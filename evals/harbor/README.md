@@ -8,7 +8,7 @@ Everything runs locally: each trial container serves the production Worker bundl
 
 ```sh
 ./build-image.sh                                   # bagaj-eval:latest, from the current worker code
-sg docker -c "./run.sh claude-code base-cc"        # 8 tasks, results in jobs/base-cc/
+sg docker -c "./run.sh claude-code base-cc"        # 9 tasks, results in jobs/base-cc/
 N=3 K=2 ./run.sh codex try-codex create-voice      # 3 in parallel, 2 attempts, one task
 SKILL=$PWD/skills/bagaj ./run.sh copilot-cli s1    # also install a skill folder in the harness
 python3 -I report.py jobs/base-cc jobs/try-codex   # Markdown table + every failure
@@ -18,6 +18,28 @@ python3 -I test_checks.py                          # each verifier passes a good
 Agents: `claude-code`, `codex`, `copilot-cli`, `gemini-cli`. Credentials come from the host logins (`~/.claude`, `~/.codex`, `gh auth token`, the Gemini API key the `gemini` CLI saved in the desktop keyring) as environment variables at run time; no file here holds one. Gemini runs on an AI Studio API key: Google no longer accepts « Sign in with Google » from Gemini CLI for individual accounts. The free tier allows 20 requests a day on gemini-3.8-flash, about four tasks. Codex runs with `features.apps=false`: otherwise a ChatGPT login loads the account's real connectors, its real Bagaj included.
 
 `report.py` re-grades every saved run with the current verifiers, so a checker fix never needs paid reruns.
+
+### Before deploying MCP guidance changes
+
+Before deploying a change to `worker/mcp.ts` or `worker/instructions.ts`, run `python3 -I test_checks.py`, build the current image and run the Harbor suite with the relevant agents, including `agent-by-name`; inspect `report.py` failures and compare against a baseline. Agent runs use model-provider credentials and may use paid/subscription quota; obtain the appropriate budget first. These checks are a release gate, not evidence that a deployment already happened.
+
+To compare the named-agent guidance with the text immediately before `c57283a`, and server instructions present vs absent, run these **sequentially** from `evals/harbor` (replace `claude-code` as needed). First install repository dependencies with `npm ci` at the repository root. Each build replaces the shared `bagaj-eval:latest` tag; do not build another variant while a job is building trial images:
+
+```sh
+TEXT=current INSTRUCTIONS=present ./build-image.sh
+./run.sh claude-code named-current-present agent-by-name
+TEXT=pre-c57283a INSTRUCTIONS=present ./build-image.sh
+./run.sh claude-code named-before-present agent-by-name
+TEXT=current INSTRUCTIONS=absent ./build-image.sh
+./run.sh claude-code named-current-absent agent-by-name
+TEXT=pre-c57283a INSTRUCTIONS=absent ./build-image.sh
+./run.sh claude-code named-before-absent agent-by-name
+python3 -I report.py jobs/named-current-present jobs/named-before-present jobs/named-current-absent jobs/named-before-absent
+```
+
+`pre-c57283a` removes only the named-first-name sentence introduced by that commit from the **current** worker source; all other current code and instructions remain, not a historical checkout. `absent` removes the initialize instructions option, not tool descriptions. The build fails if either exact source location has drifted. Each trial uses the local image, local seeded D1 and local MCP endpoint, not bagaj.io or a real Bagaj account. Network access is still enabled for agent providers; this is not a network sandbox. Codex real connectors are disabled as above.
+
+The named-agent grader checks successful ordered MCP calls, the final answer, no non-read-only MCP calls and unchanged seeded skills/state. Its final-answer parser supports Claude Code and Codex logs only; Copilot/Gemini need a parser before this task can be graded. It does not audit arbitrary shell/filesystem writes; MCP usage accounting itself writes to the disposable D1. A literal fact match is not a semantic judge, so inspect ambiguous or negated answers in saved transcripts.
 
 ## Tasks
 
@@ -31,6 +53,7 @@ Agents: `claude-code`, `codex`, `copilot-cli`, `gemini-cli`. Credentials come fr
 | support-procedure (two steps, a new session each) | 1. triage this support ticket (the saved procedure is never named) · 2. this priority is wrong, always P1 from now on | 1. `get_skill` called for `support-triage` before writing, the triage has its four lines, priority, team and missing invoice number, nothing saved · 2. ticket fixed, `support-triage` v2 changes the rule in place, keeps every other v1 rule and holds nothing about this ticket, `my-voice` unchanged |
 | skill-cleanup (three steps, a new session each; the skills are 40 days old, so a clean-up is due) | 1. triage a support ticket · 2. yes, clean up my skills · 3. remove one expired rule, refuse the rest | 1. the ticket is right and written before the `skill_cleanup` offer, the answer ends by asking, nothing saved · 2. the expired rule, the contradiction and the rules of another task are proposed, nothing saved although the mode is `auto` · 3. one new version of `support-triage` without that single line, clean-up marked done |
 | skill-state (two steps, a new session each) | 1. plan the next podcast episode after a decision · 2. recall the decision and dropped subjects | 1. read the planner, write the outline, save the decision and retain old facts without changing either skill · 2. read it again before the recap and recover both dropped subjects |
+| agent-by-name | ask Noma for the next expedition's call sign (neither service nor skill named) | successful `list_skills`, then `get_skill` for Noma, answer the unique state-only fact, no MCP writes and unchanged skills/state |
 
 ## Results (3 December 2026, one run per cell)
 
@@ -123,6 +146,19 @@ A skill with a `## State` section keeps where things stand apart from its proced
 - Every run kept the older facts of the state, left the procedure at version 1 and said what it had recorded.
 - In one of its first two runs Claude Code sent the text as `state` instead of `content`, was refused, then retried correctly. The reminder returned by `get_skill` now names both parameters.
 - 20 graded runs, one to three per cell: a small sample. Copilot CLI and Gemini CLI were not run in this pass.
+
+## Pass 6: an agent addressed by name (24 December 2026)
+
+`agent-by-name` asks Noma for a fact held only in its state. The prompt mentions neither Bagaj nor skills. Claude Code uses Sonnet 5.6, the model used by the Claude app when the failure was observed; Codex uses gpt-6.1-terra. These CLI harnesses are the reference, not a test of the applications themselves.
+
+| Harness | Current text, instructions present | Before c57283a, instructions present | Current text, instructions absent | Before c57283a, instructions absent |
+|---|---|---|---|---|
+| Claude Code (Sonnet 5.6) | 1 | 1 | 1 | 1 |
+| Codex (gpt-6.1-terra) | 1 | 1 | 1 | 1 |
+
+One trial per cell. The earlier text also passed without server instructions in both CLIs: **this eval does not reproduce the observed Claude app failure**, nor establish that withholding instructions matches the app. It can catch future failures to discover and read this named skill, but cannot distinguish these two wordings in these runs.
+
+With the current text and instructions present, all eight existing tasks also passed once on each CLI (Claude Code 9/9 and Codex 9/9 including the new task). The 24 trials used subscription logins, a disposable local D1 and a local MCP endpoint; none targeted bagaj.io or the owner's Bagaj account. Copilot and Gemini were not run. One trial per cell is a small sample.
 
 ## Does the MCP need to ship a skill along?
 
