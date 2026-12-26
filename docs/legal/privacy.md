@@ -1,6 +1,6 @@
 # Bagaj privacy policy
 
-Last updated: 24 December 2026
+Last updated: 26 December 2026
 
 Bagaj is published by HaveSomeCode. It stores the skills your AI agent uses, such as a "my voice" skill that describes how you write, and serves them back to your agent through MCP. This page explains what we keep, where it goes, how long we keep it and how to have it removed.
 
@@ -23,6 +23,7 @@ Bagaj sets one kind of cookie: the one that keeps you signed in. The service nee
 
 - **Visits to bagaj.io** are counted with Cloudflare Web Analytics. It sets no cookie, stores nothing on your device and does not follow you across sites.
 - **Use of the service.** We record a few events to know whether Bagaj helps: an account was created (with Google or with email), an AI app was connected (Claude, ChatGPT, Codex, Copilot, Gemini or another), a Bagaj tool was called (its name and whether it worked), a skill was created or updated. Each event carries a code derived from your account, not your email or your name. It never contains the text of your skills, their state or what you ask your agent.
+- **Failures on bagaj.io.** When something breaks on a page (an error, a failed sign-in or connection, a page that does not exist), your browser tells us what kind of failure it was and on which type of page. The report sets no cookie and contains no email, name, skill name or skill text, and nothing that identifies you or your account.
 
 We do not store the texts you paste into your chat or the drafts your agent writes. Those stay in your conversation with your AI provider. A skill or its state only reaches Bagaj when your agent saves it.
 
@@ -40,7 +41,7 @@ Everything travels over HTTPS and is encrypted at rest. Bagaj is not zero-knowle
 
 - **To run your account and your skills** (account details, Google sign-in details, skills, their state and their image, settings, connected apps, Plus subscription). This is needed to provide the service you signed up for. The legal basis is the contract between you and us.
 - **To keep the service secure** (the IP address and user agent of your sessions, and request logs). We have a legitimate interest in protecting accounts and finding faults. You can object to this (see "Your rights").
-- **To measure use** (visit counts and the usage events above). We have a legitimate interest in knowing whether Bagaj is useful and what to improve. You can object to this (see "Your rights").
+- **To measure use** (visit counts, the usage events and the failure reports above). We have a legitimate interest in knowing whether Bagaj is useful and what to improve. You can object to this (see "Your rights").
 
 ## Your AI provider
 
@@ -48,7 +49,7 @@ When your agent loads a skill, the skill and its state are sent to the AI provid
 
 ## Who receives your data
 
-- **Cloudflare** hosts Bagaj and processes the requests made to it, including the request logs it keeps, the visit counts and the usage events.
+- **Cloudflare** hosts Bagaj and processes the requests made to it, including the request logs it keeps, the visit counts, the usage events and the failure reports.
 - **Google**, if you use "Continue with Google". Google tells us your name, email address and profile picture, and learns that you sign in to Bagaj. Google's privacy policy applies to what it does with that.
 - **Stripe Payments Europe, Limited** (Ireland), if you subscribe to Plus. We send it your email address. It collects your card details and billing information, processes the payment and tells us whether it went through. For the payment data it keeps for its own purposes, such as fraud prevention and accounting, Stripe's own privacy policy applies (stripe.com/privacy).
 - **The AI provider you connect** receives the skills your agent loads, with their state.

@@ -1,6 +1,6 @@
 # Politique de confidentialité de Bagaj
 
-Dernière mise à jour : 24 décembre 2026
+Dernière mise à jour : 26 décembre 2026
 
 Bagaj est édité par HaveSomeCode. Il conserve les compétences (skills) que votre agent IA utilise, par exemple une compétence « ma voix » qui décrit votre façon d'écrire, et les lui renvoie via MCP. Cette page explique ce que nous gardons, où cela va, combien de temps nous le gardons et comment le faire supprimer.
 
@@ -23,6 +23,7 @@ Bagaj dépose un seul type de cookie : celui qui vous garde connecté. Le servic
 
 - **Les visites sur bagaj.io** sont comptées avec Cloudflare Web Analytics. Il ne dépose aucun cookie, ne stocke rien sur votre appareil et ne vous suit pas d'un site à l'autre.
 - **L'usage du service.** Nous enregistrons quelques événements pour savoir si Bagaj est utile : un compte a été créé (avec Google ou par e-mail), une application d'IA a été connectée (Claude, ChatGPT, Codex, Copilot, Gemini ou autre), un outil Bagaj a été appelé (son nom et s'il a fonctionné), une compétence a été créée ou modifiée. Chaque événement porte un code dérivé de votre compte, pas votre e-mail ni votre nom. Il ne contient jamais le texte de vos compétences, ni leur état, ni ce que vous demandez à votre agent.
+- **Les pannes sur bagaj.io.** Quand quelque chose échoue sur une page (une erreur, une connexion ratée, une page qui n'existe pas), votre navigateur nous indique le type de panne et le type de page concerné. Ce signalement ne dépose aucun cookie et ne contient ni e-mail, ni nom, ni nom ou texte de compétence, ni rien qui vous identifie, vous ou votre compte.
 
 Nous ne conservons pas les textes que vous collez dans votre conversation ni les brouillons que votre agent écrit. Ils restent dans votre échange avec votre fournisseur d'IA. Une compétence ou son état n'arrive chez Bagaj que lorsque votre agent l'enregistre.
 
@@ -40,7 +41,7 @@ Tout transite en HTTPS et est chiffré au repos. Bagaj n'est pas « zero-knowled
 
 - **Pour faire fonctionner votre compte et vos compétences** (informations du compte, données de connexion Google, compétences, leur état et leur image, réglages, applications connectées, abonnement Plus). C'est nécessaire pour fournir le service auquel vous vous êtes inscrit. La base légale est le contrat entre vous et nous.
 - **Pour assurer la sécurité du service** (adresse IP et user agent de vos sessions, journaux de requêtes). Nous avons un intérêt légitime à protéger les comptes et à repérer les pannes. Vous pouvez vous y opposer (voir « Vos droits »).
-- **Pour mesurer l'usage** (comptage des visites et événements d'usage ci-dessus). Nous avons un intérêt légitime à savoir si Bagaj est utile et ce qu'il faut améliorer. Vous pouvez vous y opposer (voir « Vos droits »).
+- **Pour mesurer l'usage** (comptage des visites, événements d'usage et signalements de panne ci-dessus). Nous avons un intérêt légitime à savoir si Bagaj est utile et ce qu'il faut améliorer. Vous pouvez vous y opposer (voir « Vos droits »).
 
 ## Votre fournisseur d'IA
 
@@ -48,7 +49,7 @@ Quand votre agent charge une compétence, celle-ci et son état sont envoyés au
 
 ## Qui reçoit vos données
 
-- **Cloudflare** héberge Bagaj et traite les requêtes qui lui sont adressées, y compris les journaux de requêtes qu'il conserve, le comptage des visites et les événements d'usage.
+- **Cloudflare** héberge Bagaj et traite les requêtes qui lui sont adressées, y compris les journaux de requêtes qu'il conserve, le comptage des visites, les événements d'usage et les signalements de panne.
 - **Google**, si vous utilisez « Continuer avec Google ». Google nous indique votre nom, votre adresse e-mail et votre photo de profil, et apprend que vous vous connectez à Bagaj. La politique de confidentialité de Google s'applique à ce qu'il en fait.
 - **Stripe Payments Europe, Limited** (Irlande), si vous vous abonnez à Plus. Nous lui envoyons votre adresse e-mail. Il recueille votre carte bancaire et vos informations de facturation, traite le paiement et nous indique s'il a abouti. Pour les données de paiement qu'il conserve pour ses propres besoins, comme la prévention de la fraude et la comptabilité, la politique de confidentialité de Stripe s'applique (stripe.com/privacy).
 - **Le fournisseur d'IA que vous connectez** reçoit les compétences que votre agent charge, avec leur état.

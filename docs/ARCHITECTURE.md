@@ -45,6 +45,15 @@ Plus uses Stripe with optional `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`; 
 - `countMcpCall()` adds every MCP tool call (read or write, ok or error) to D1 `mcp_usage_days` (`userKey` = the same HMAC key, `day` = UTC `YYYY-MM-DD`, `calls`). Daily active accounts: `SELECT day, COUNT(*) AS accounts, SUM(calls) AS calls FROM mcp_usage_days GROUP BY day ORDER BY day DESC`. The counter starts on 13 Dec 2026; before that only Analytics Engine holds calls (2 on 2 Dec, from the QA probe).
 - `npm run kpis` prints the last 7 days against the 7 before (visits, sign-ups, activated sign-ups, weekly active users, active users per AI tool, MCP error rate, D1 totals). It reads a read-only token (Account Analytics Read + D1 Read) from `CLOUDFLARE_API_TOKEN` or `~/.config/bagaj/kpis-token`. A Hermes cron posts it to Discord every Monday at 09:00 Paris.
 
+## Failure reports
+
+`index.html` loads the Hermes Signals collector (`https://frictions.havesomecode.io/f.js?p=bagaj`, `async`, so the app starts without it). No cookie, no storage, no visitor identifier.
+
+- Seen by the script: uncaught JS errors, same-origin `fetch` answered 5xx, failed uploads.
+- Sent by the app (`window.friction`, `web/src/App.tsx`): `step connexion` (sign-up, sign-in or Google sign-in failed), `step connecteur` or `connecteur-<tool>` (the consent page failed), `404` (unknown address, before the redirect to `/`), `server GET /api/me 5xx`.
+- Only fixed words leave the page. The script replaces each value with one from its own list (`rules.bagaj` in the hermes-signals repo): a skill page is `/skills/:id`, any unknown address or word is `/:autre` or `autre`. A new route, label or build file name must be added there. Never pass an email, a token, a name or skill text.
+- Not covered: failures between an AI app and `/mcp` or `/oauth/*` (no browser involved), and the static legal pages.
+
 ## Skill format
 
 A skill is one Agent Skills `SKILL.md` text (agentskills.io): YAML front matter with `name` and `description`, then Markdown instructions.

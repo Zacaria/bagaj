@@ -49,6 +49,7 @@ import { SkillAvatar, SkillImageHeading } from "@/components/SkillImage";
 import { CopyBlock, InstallPicker, Landing } from "@/Landing";
 import { homeRedirect, safeNext } from "@/lib/home";
 import { setupPrompt } from "@/landing/install";
+import { aiTool } from "../../worker/analytics";
 
 type AuthState = {
   user: User | null;
@@ -73,6 +74,9 @@ function AuthProvider({ children }: { children: ReactNode }) {
       setError("");
     } catch (e) {
       setUser(null);
+      // This first call can leave before f.js watches fetch.
+      if (e instanceof ApiError && e.status >= 500)
+        window.friction?.("server", `GET /api/me ${e.status}`);
       setError(e instanceof ApiError && e.status === 401 ? "" : message(e));
     } finally {
       setLoading(false);
@@ -132,6 +136,9 @@ function AuthCard({
   params.delete("error");
   const errorCallbackURL = location.pathname + (params.size ? `?${params}` : "");
   useEffect(() => {
+    const failed = new URLSearchParams(window.location.search).get("error");
+    // access_denied: the visitor cancelled on Google's page.
+    if (failed !== null && failed !== "access_denied") window.friction?.("step", "connexion");
     api
       .authProviders()
       .then((providers) => setGoogle(providers.google))
@@ -148,6 +155,7 @@ function AuthCard({
       await refresh();
       onSuccess();
     } catch (err) {
+      window.friction?.("step", "connexion");
       setError(message(err));
     } finally {
       setBusy(false);
@@ -189,6 +197,7 @@ function AuthCard({
               try {
                 await api.googleSignIn(callbackURL, errorCallbackURL);
               } catch (e) {
+                window.friction?.("step", "connexion");
                 setError(message(e));
                 setBusy(false);
               }
@@ -1615,7 +1624,9 @@ function Authorize() {
         if (active) setRequest({ ...result, search, userId: user.id });
       })
       .catch((e) => {
-        if (active) setError(message(e));
+        if (!active) return;
+        window.friction?.("step", "connecteur");
+        setError(message(e));
       });
     return () => {
       active = false;
@@ -1632,6 +1643,8 @@ function Authorize() {
       );
       window.location.href = r.redirect;
     } catch (e) {
+      const tool = aiTool(request.clientName);
+      window.friction?.("step", tool === "other" ? "connecteur" : `connecteur-${tool}`);
       setError(message(e));
       setBusy(false);
     }
@@ -1681,6 +1694,19 @@ function Authorize() {
       </div>
     </Page>
   );
+}
+function NotFound() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    // f.js reads the address when it reports, so report before leaving; give it one second to load.
+    const leave = () => {
+      window.friction?.("404");
+      navigate("/", { replace: true });
+    };
+    const timer = setTimeout(leave, window.friction ? 0 : 1000);
+    return () => clearTimeout(timer);
+  }, [navigate]);
+  return <div className="loading">Loading…</div>;
 }
 export function App() {
   return (
@@ -1736,7 +1762,7 @@ export function App() {
             </Shell>
           }
         />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </AuthProvider>
   );

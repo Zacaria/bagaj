@@ -34,7 +34,7 @@ npm test && npm run typecheck
    - `routes`: your own domain (it must be a zone on your Cloudflare account), or delete the line to serve from `https://<name>.<your-subdomain>.workers.dev`.
    - `vars.APP_ORIGIN`: the exact address people will open, without a trailing slash. Delete `vars.ALT_ORIGINS`.
 
-4. Remove the Cloudflare Web Analytics tag from `index.html` and `vite.config.ts` (it reports to bagaj.io's analytics), or put your own beacon token in both.
+4. Remove the Cloudflare Web Analytics tag from `index.html` and `vite.config.ts` (it reports to bagaj.io's analytics), or put your own beacon token in both. Remove the Hermes Signals tag (`frictions.havesomecode.io`) from `index.html` too: it reports failures to bagaj.io's publisher.
 
 5. Set the session secret, then deploy:
 
