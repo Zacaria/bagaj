@@ -1,4 +1,5 @@
 """The skill is read for an ordinary task, which puts it in the conversation."""
+
 import sys
 
 sys.path.insert(0, "/opt/bagaj")

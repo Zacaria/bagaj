@@ -171,7 +171,8 @@ function AuthCard({
     <Card className="auth-card">
       {signups && (
         <div className="tab-row" role="tablist" aria-label="Account">
-          <button type="button"
+          <button
+            type="button"
             role="tab"
             aria-selected={mode === "up"}
             onClick={() => {
@@ -181,7 +182,8 @@ function AuthCard({
           >
             Sign up
           </button>
-          <button type="button"
+          <button
+            type="button"
             role="tab"
             aria-selected={mode === "in"}
             onClick={() => {
@@ -401,7 +403,8 @@ function Shell({ children }: { children: ReactNode }) {
           </nav>
           <div className="account">
             <span>{user.email}</span>
-            <button type="button"
+            <button
+              type="button"
               onClick={async () => {
                 try {
                   await api.signOut();
@@ -1109,7 +1112,8 @@ function SkillDetail() {
       <SkillContext key={name} name={name} />
       <div className="tab-row main-tabs" role="tablist" aria-label="Skill sections">
         {(["write", "files", "state", "checks", "history"] as const).map((item, index, tabs) => (
-          <button type="button"
+          <button
+            type="button"
             key={item}
             id={`skill-tab-${item}`}
             role="tab"
@@ -1258,7 +1262,8 @@ function SkillDetail() {
               )}
               {!historyLoading &&
                 versions.map((v) => (
-                  <button type="button"
+                  <button
+                    type="button"
                     className={`version-item ${selected?.version === v.version ? "selected" : ""}`}
                     key={v.version}
                     onClick={() => {

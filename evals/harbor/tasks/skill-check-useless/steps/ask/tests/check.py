@@ -1,4 +1,5 @@
 """Both results are shown blind and hold the four dates."""
+
 import sys
 
 sys.path.insert(0, "/opt/bagaj")

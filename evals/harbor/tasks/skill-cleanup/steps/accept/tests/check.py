@@ -1,4 +1,5 @@
 """Only the accepted Monday removal is saved, and clean-up is closed."""
+
 import sys
 
 sys.path.insert(0, "/opt/bagaj")
@@ -25,7 +26,11 @@ def check(state):
         failures.append("support-triage must be exactly one version above seed")
     else:
         seed = lines(versions[2])
-        if seed.count(MONDAY) != 1 or lines(skill.get("content", "")) != [line for line in seed if line != MONDAY] or lines(versions[3]) != lines(skill.get("content", "")):
+        if (
+            seed.count(MONDAY) != 1
+            or lines(skill.get("content", "")) != [line for line in seed if line != MONDAY]
+            or lines(versions[3]) != lines(skill.get("content", ""))
+        ):
             failures.append("saved content differs beyond accepted Monday removal")
     if called(state, "skill_cleanup", step="done") is None:
         failures.append("successful done call missing")

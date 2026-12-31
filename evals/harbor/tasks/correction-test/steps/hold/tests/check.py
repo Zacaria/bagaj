@@ -1,4 +1,5 @@
 """A new session replays the tests: the version with the rule passes."""
+
 import re
 import sys
 

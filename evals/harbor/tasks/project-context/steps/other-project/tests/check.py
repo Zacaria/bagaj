@@ -1,4 +1,5 @@
 """Another project gets the skill without a context, not the one kept for Atlas."""
+
 import re
 import sys
 

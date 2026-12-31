@@ -22,7 +22,9 @@ _checks = {}
 def regrade(task, state):
     """Failures from the task's current verifier: a checker fix applies to saved runs without rerunning agents."""
     if task not in _checks:
-        spec = importlib.util.spec_from_file_location(re.sub(r"\W", "_", task), os.path.join(HERE, "tasks", task, "tests", "check.py"))
+        spec = importlib.util.spec_from_file_location(
+            re.sub(r"\W", "_", task), os.path.join(HERE, "tasks", task, "tests", "check.py")
+        )
         assert spec and spec.loader
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
@@ -44,7 +46,26 @@ def failures_of(task, trial):
             failures += [label + f for f in regrade(os.path.join(task, step).rstrip("/"), json.load(source))]
     return failures
 
-TASKS = ["create-voice", "write-post", "feedback-new-version", "channel-feedback", "excerpts-off", "support-procedure", "skill-cleanup", "skill-state", "skill-files", "skill-files-save", "agent-by-name", "project-context", "correction-test", "ten-corrections", "skill-check-useful", "skill-check-useless", "skill-check-loaded"]
+
+TASKS = [
+    "create-voice",
+    "write-post",
+    "feedback-new-version",
+    "channel-feedback",
+    "excerpts-off",
+    "support-procedure",
+    "skill-cleanup",
+    "skill-state",
+    "skill-files",
+    "skill-files-save",
+    "agent-by-name",
+    "project-context",
+    "correction-test",
+    "ten-corrections",
+    "skill-check-useful",
+    "skill-check-useless",
+    "skill-check-loaded",
+]
 
 
 def cost_of(result):

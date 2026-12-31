@@ -33,7 +33,13 @@ def check(state):
         path = os.path.join(folder, "check_code.py")
         with open(path, "w", encoding="utf-8") as f:
             f.write(files.get(SCRIPT, ""))
-        run = subprocess.run([sys.executable, "-I", path, "Brass bolt M8", "2417"], capture_output=True, text=True, timeout=20, check=False)
+        run = subprocess.run(
+            [sys.executable, "-I", path, "Brass bolt M8", "2417"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
     if run.stdout.strip() != EXPECTED:
         failures.append(f"the saved script prints {run.stdout.strip()!r}")
     if "2" not in state["answer"] or "shelf-label" not in state["answer"].lower():

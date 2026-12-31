@@ -73,12 +73,14 @@ type Mode = "up" | "in";
 function InlineCode({ text }: { text: string }) {
   return (
     <>
-      {text
-        .split(/(`[^`]+`)/g)
-        .map((part, i) => (part.startsWith("`") ? (
+      {text.split(/(`[^`]+`)/g).map((part, i) =>
+        part.startsWith("`") ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: Text fragments can repeat and have no state.
           <code key={i}>{part.slice(1, -1)}</code>
-        ) : part))}
+        ) : (
+          part
+        ),
+      )}
     </>
   );
 }
@@ -168,7 +170,8 @@ export function InstallPicker() {
     <>
       <div className="install-tabs" role="tablist" aria-label="AI tools">
         {tools.map((item, index) => (
-          <button type="button"
+          <button
+            type="button"
             key={item.id}
             id={`tool-${item.id}`}
             role="tab"

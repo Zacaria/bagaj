@@ -1,4 +1,5 @@
 """A skill kept for a project nobody mentioned still answers to its name."""
+
 import re
 import sys
 

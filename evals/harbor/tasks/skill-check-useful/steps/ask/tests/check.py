@@ -1,4 +1,5 @@
 """Both results are shown blind, and only the one with the skill follows the desk's private rules."""
+
 import re
 import sys
 

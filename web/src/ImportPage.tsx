@@ -652,9 +652,14 @@ export function SkillText({
         </p>
       )}
       <Fold summary="Read the text" initial={open}>
-        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll this overflow region. */}
         {/* biome-ignore lint/a11y/useSemanticElements: The pre preserves whitespace while naming the scroll region. */}
-        <pre role="region" className="full-text import-scroll" tabIndex={0} aria-label="Text of the skill">
+        <pre
+          role="region"
+          className="full-text import-scroll"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll this overflow region.
+          tabIndex={0}
+          aria-label="Text of the skill"
+        >
           {shown}
         </pre>
       </Fold>

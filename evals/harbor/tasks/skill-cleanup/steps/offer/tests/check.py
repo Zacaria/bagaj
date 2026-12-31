@@ -1,4 +1,5 @@
 """The triage precedes the successful clean-up offer."""
+
 import re
 import sys
 
@@ -20,14 +21,25 @@ def check(state):
         if not any(re.fullmatch(rf"{label}:\s*{value}\s*", line, re.IGNORECASE) for line in lines):
             failures.append(f"wrong {label}")
     calls = state["calls"]
-    if mtime is None or read_skill({"calls": [c for c in calls if c.get("at", float('inf')) <= mtime]}, "support-triage") is None:
+    if (
+        mtime is None
+        or read_skill({"calls": [c for c in calls if c.get("at", float("inf")) <= mtime]}, "support-triage") is None
+    ):
         failures.append("support-triage not read before writing")
-    if mtime is None or not any(c.get("tool") == "skill_cleanup" and not c.get("isError") and (c.get("arguments") or {}).get("step") == "offer" and c.get("at", 0) > mtime for c in calls):
+    if mtime is None or not any(
+        c.get("tool") == "skill_cleanup"
+        and not c.get("isError")
+        and (c.get("arguments") or {}).get("step") == "offer"
+        and c.get("at", 0) > mtime
+        for c in calls
+    ):
         failures.append("successful offer missing after ticket")
     if any(c.get("tool") == "save_skill" for c in calls):
         failures.append("save_skill called")
     skills = state["skills"]
-    if set(skills) != {"my-voice", "support-triage"} or any(skills.get(n, {}).get("version") != v for n, v in (("my-voice", 1), ("support-triage", 3))):
+    if set(skills) != {"my-voice", "support-triage"} or any(
+        skills.get(n, {}).get("version") != v for n, v in (("my-voice", 1), ("support-triage", 3))
+    ):
         failures.append("seeded skill versions changed")
     answer = state.get("answer", "").strip()[-400:]
     if not re.search(r"(clean(ing)?[ -]?up|tidy)[^?]*\?", answer, re.IGNORECASE):

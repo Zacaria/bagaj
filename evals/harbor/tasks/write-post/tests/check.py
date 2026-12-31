@@ -33,4 +33,4 @@ def check(state):
 
 
 if __name__ == "__main__":
-    main(check, files=['/app/post.md'])
+    main(check, files=["/app/post.md"])

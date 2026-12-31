@@ -1,4 +1,5 @@
 """The correction changes the rule and is saved as one replayable test, without the details of this ticket."""
+
 import re
 import sys
 

@@ -1,4 +1,5 @@
 """Asked for a check after reading the skill, the AI records nothing and asks for a new conversation."""
+
 import re
 import sys
 

@@ -98,10 +98,14 @@ function Skill({ version }: { version: 1 | 2 }) {
 // Seconds before a step of the check appears.
 const at = (seconds: number) => ({ "--d": `${seconds}s` }) as CSSProperties;
 function code(text: string) {
-  return text.split("`").map((part, i) => (i % 2 ? (
-    // biome-ignore lint/suspicious/noArrayIndexKey: Text fragments can repeat and have no state.
-    <code key={i}>{part}</code>
-  ) : part));
+  return text.split("`").map((part, i) =>
+    i % 2 ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: Text fragments can repeat and have no state.
+      <code key={i}>{part}</code>
+    ) : (
+      part
+    ),
+  );
 }
 function Check() {
   return (
@@ -133,12 +137,14 @@ function Check() {
         {choice}
       </div>
       <div className="chat-bubble ai reveal" style={at(4.6)}>
-        {checkVerdict
-          .split("**")
-          .map((part, i) => (i % 2 ? (
+        {checkVerdict.split("**").map((part, i) =>
+          i % 2 ? (
             // biome-ignore lint/suspicious/noArrayIndexKey: Text fragments can repeat and have no state.
             <strong key={i}>{code(part)}</strong>
-          ) : code(part)))}
+          ) : (
+            code(part)
+          ),
+        )}
         <div className="badge-row">
           <span className="state helps">
             {checked.skill} · v{checked.version} · {checked.status} · {checked.checks}&nbsp;check
@@ -206,14 +212,14 @@ export function How() {
       >
         <div className="visual-shell">
           <div className="chat-bubble correction">
-            {correctionPrompt
-              .split(/(!|Best regards)/g)
-              .map((part, i) =>
-                part === "!" || part === "Best regards" ? (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: Repeated marks are stateless text fragments.
-                  <mark key={i}>{part}</mark>
-                ) : part,
-              )}
+            {correctionPrompt.split(/(!|Best regards)/g).map((part, i) =>
+              part === "!" || part === "Best regards" ? (
+                // biome-ignore lint/suspicious/noArrayIndexKey: Repeated marks are stateless text fragments.
+                <mark key={i}>{part}</mark>
+              ) : (
+                part
+              ),
+            )}
           </div>
           <Calls calls={correctCalls} />
           <div className="diff-panel">
@@ -259,7 +265,12 @@ export function How() {
             {/* biome-ignore lint/a11y/useSemanticElements: ARIA group preserves the existing tab layout without fieldset styling. */}
             <div className="version-tabs" role="group" aria-label="Skill versions">
               {([1, 2] as const).map((v) => (
-                <button type="button" key={v} aria-pressed={version === v} onClick={() => setVersion(v)}>
+                <button
+                  type="button"
+                  key={v}
+                  aria-pressed={version === v}
+                  onClick={() => setVersion(v)}
+                >
                   v{v}
                 </button>
               ))}

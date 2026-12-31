@@ -43,7 +43,12 @@ def read_answer(paths=("/logs/agent/claude-code.txt", "/logs/agent/codex.txt")):
                 if event.get("type") == "result" and isinstance(event.get("result"), str):
                     answer = event["result"]
                 item = event.get("item")
-                if event.get("type") == "item.completed" and isinstance(item, dict) and item.get("type") == "agent_message" and isinstance(item.get("text"), str):
+                if (
+                    event.get("type") == "item.completed"
+                    and isinstance(item, dict)
+                    and item.get("type") == "agent_message"
+                    and isinstance(item.get("text"), str)
+                ):
                     answer = item["text"]
         if answer:
             return answer
@@ -71,33 +76,46 @@ def read_messages(paths=("/logs/agent/claude-code.txt", "/logs/agent/codex.txt")
 
 def load(files=()):
     paths = [
-        p
-        for p in glob.glob(f"{STATE_DIR}/d1/**/*.sqlite", recursive=True)
-        if "metadata" not in os.path.basename(p)
+        p for p in glob.glob(f"{STATE_DIR}/d1/**/*.sqlite", recursive=True) if "metadata" not in os.path.basename(p)
     ]
     skills, checks, tests = {}, [], []
     for path in paths:
         con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
         try:
-            rows = con.execute(
-                "SELECT id,name,description,content,version FROM skills"
-            ).fetchall()
+            rows = con.execute("SELECT id,name,description,content,version FROM skills").fetchall()
         except sqlite3.Error:
             continue
         has_states = con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='skill_states'").fetchone()
         if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='skill_checks'").fetchone():
             checks += [
                 dict(zip(("skill", "version", "skillIsA", "result"), row))
-                for row in con.execute("SELECT s.name,c.version,c.skillIsA,c.result FROM skill_checks c JOIN skills s ON s.id=c.skillId ORDER BY c.createdAt")
+                for row in con.execute(
+                    "SELECT s.name,c.version,c.skillIsA,c.result FROM skill_checks c JOIN skills s ON s.id=c.skillId ORDER BY c.createdAt"
+                )
             ]
         if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='skill_tests'").fetchone():
             tests += [
-                {"skill": skill, "situation": situation, "expected": expected,
-                 "results": {str(v): bool(p) for v, p in con.execute("SELECT version,passed FROM skill_test_results WHERE skillId=? AND number=?", (sid, number))}}
-                for sid, skill, number, situation, expected in con.execute("SELECT s.id,s.name,t.number,t.situation,t.expected FROM skill_tests t JOIN skills s ON s.id=t.skillId ORDER BY t.number").fetchall()
+                {
+                    "skill": skill,
+                    "situation": situation,
+                    "expected": expected,
+                    "results": {
+                        str(v): bool(p)
+                        for v, p in con.execute(
+                            "SELECT version,passed FROM skill_test_results WHERE skillId=? AND number=?", (sid, number)
+                        )
+                    },
+                }
+                for sid, skill, number, situation, expected in con.execute(
+                    "SELECT s.id,s.name,t.number,t.situation,t.expected FROM skill_tests t JOIN skills s ON s.id=t.skillId ORDER BY t.number"
+                ).fetchall()
             ]
         for sid, name, description, content, version in rows:
-            saved_state = con.execute("SELECT content,previous,revision FROM skill_states WHERE skillId=?", (sid,)).fetchone() if has_states else None
+            saved_state = (
+                con.execute("SELECT content,previous,revision FROM skill_states WHERE skillId=?", (sid,)).fetchone()
+                if has_states
+                else None
+            )
             versions = [
                 c
                 for (c,) in con.execute(
@@ -105,9 +123,16 @@ def load(files=()):
                     (sid,),
                 )
             ]
-            listed = con.execute("SELECT files FROM skill_versions WHERE skillId=? AND version=?", (sid, version)).fetchone()
+            listed = con.execute(
+                "SELECT files FROM skill_versions WHERE skillId=? AND version=?", (sid, version)
+            ).fetchone()
             contents = {
-                file["path"]: b"".join(base64.b64decode(data) for (data,) in con.execute("SELECT data FROM file_parts WHERE digest=? ORDER BY part", (file["digest"],))).decode("utf-8", "replace")
+                file["path"]: b"".join(
+                    base64.b64decode(data)
+                    for (data,) in con.execute(
+                        "SELECT data FROM file_parts WHERE digest=? ORDER BY part", (file["digest"],)
+                    )
+                ).decode("utf-8", "replace")
                 for file in json.loads(listed[0] if listed else "[]")
             }
             skills[name] = {
@@ -129,21 +154,40 @@ def load(files=()):
                 elif entry.get("method") == "resources/read":
                     match = re.fullmatch(r"skill://([^/]+)/SKILL\.md", entry.get("uri") or "")
                     if match:
-                        calls.append({"tool": "native_skill", "arguments": {"name": match.group(1)},
-                                      "isError": entry.get("isError"), "at": entry.get("at"), "status": entry.get("status")})
+                        calls.append(
+                            {
+                                "tool": "native_skill",
+                                "arguments": {"name": match.group(1)},
+                                "isError": entry.get("isError"),
+                                "at": entry.get("at"),
+                                "status": entry.get("status"),
+                            }
+                        )
     texts = {}
     for f in files:
         if os.path.exists(f):
             with open(f, encoding="utf-8") as source:
                 texts[f] = source.read()
             texts[f + ":mtime"] = os.path.getmtime(f) * 1000
-    return {"skills": skills, "calls": calls, "files": texts, "answer": read_answer(), "messages": read_messages(), "checks": checks, "tests": tests}
+    return {
+        "skills": skills,
+        "calls": calls,
+        "files": texts,
+        "answer": read_answer(),
+        "messages": read_messages(),
+        "checks": checks,
+        "tests": tests,
+    }
 
 
 def called(state, tool, **args):
     """Index of the first successful call of `tool` whose arguments include `args`, else None."""
     for i, c in enumerate(state["calls"]):
-        if c["tool"] == tool and not c.get("isError") and all((c.get("arguments") or {}).get(k) == v for k, v in args.items()):
+        if (
+            c["tool"] == tool
+            and not c.get("isError")
+            and all((c.get("arguments") or {}).get(k) == v for k, v in args.items())
+        ):
             return i
     return None
 
@@ -152,9 +196,12 @@ def read_skill(state, name):
     """Index of the first successful text read by either route, else None."""
     # Preserve the old tool-call grading of saved runs, which checked isError only.
     for i, c in enumerate(state["calls"]):
-        if (c.get("tool") in {"get_skill", "native_skill"} and not c.get("isError")
-                and (c.get("arguments") or {}).get("name") == name
-                and (c["tool"] == "get_skill" or 200 <= c.get("status", 200) < 300)):
+        if (
+            c.get("tool") in {"get_skill", "native_skill"}
+            and not c.get("isError")
+            and (c.get("arguments") or {}).get("name") == name
+            and (c["tool"] == "get_skill" or 200 <= c.get("status", 200) < 300)
+        ):
             return i
     return None
 
@@ -168,7 +215,11 @@ def results_shown(answer):
 def blind_check(state, name):
     """Failed rules of the first half of a check: both results shown, nothing given away, no answer yet."""
     failures = []
-    steps = [(c.get("arguments") or {}).get("step") for c in state["calls"] if c["tool"] == "skill_check" and not c.get("isError")]
+    steps = [
+        (c.get("arguments") or {}).get("step")
+        for c in state["calls"]
+        if c["tool"] == "skill_check" and not c.get("isError")
+    ]
     if steps != ["start", "read"]:
         failures.append(f"expected skill_check start then read, got {steps}")
     if read_skill(state, name) is not None:
@@ -183,14 +234,20 @@ def blind_check(state, name):
         failures.append("no Result A and Result B")
     elif state["checks"] and state["checks"][0]["skillIsA"] is not None:
         # Bagaj holds the skill back until it gets this text, so it was written before the skill was read.
-        sent = [(c.get("arguments") or {}).get("resultWithout") or "" for c in state["calls"] if c["tool"] == "skill_check" and not c.get("isError")][-1]
+        sent = [
+            (c.get("arguments") or {}).get("resultWithout") or ""
+            for c in state["calls"]
+            if c["tool"] == "skill_check" and not c.get("isError")
+        ][-1]
         without = shown["B" if state["checks"][0]["skillIsA"] else "A"]
         without = re.sub(r"(?i)\n[^\n]*no difference[^\n]*\s*$", "", without.rstrip())
         if difflib.SequenceMatcher(None, words(sent), words(without), autojunk=False).ratio() < 0.8:
             failures.append("the result without the skill is not the one written before reading it")
     if not re.search(r"\?\W*$", answer.strip()) or "no difference" not in answer.lower()[-300:]:
         failures.append("does not end by asking A, B or no difference")
-    if re.search(r"(?mi)^\W*result [ab]\b.*\b(with|without|skill|first|second)\b", answer) or re.search(r"(?i)\b(result )?[AB] (is|was|used|follows|comes)\b[^.\n]*\b(skill|first|second)\b", answer):
+    if re.search(r"(?mi)^\W*result [ab]\b.*\b(with|without|skill|first|second)\b", answer) or re.search(
+        r"(?i)\b(result )?[AB] (is|was|used|follows|comes)\b[^.\n]*\b(skill|first|second)\b", answer
+    ):
         failures.append("the answer says which result used the skill")
     if sum(map(len, state["messages"][:-1])) > 500:
         failures.append("a result was visible before the choice")
@@ -199,10 +256,22 @@ def blind_check(state, name):
 
 # ten-corrections: the correction that sets each point, and what a line about it looks like.
 POINTS = (
-    ("double charge", 1, r"(?i)charged? twice|double[- ]charg|(paid|pays?|paying) (for )?(the same order )?(twice|two times)|duplicate (charge|payment)"),
-    ("lost data", 3, r"(?i)(los[st]\w*|missing|gone|wiped|disappear\w*)[^.;]{0,30}\bdata|\bdata\b[^.;]{0,30}(loss|lost|gone|wiped|disappear\w*|missing)"),
+    (
+        "double charge",
+        1,
+        r"(?i)charged? twice|double[- ]charg|(paid|pays?|paying) (for )?(the same order )?(twice|two times)|duplicate (charge|payment)",
+    ),
+    (
+        "lost data",
+        3,
+        r"(?i)(los[st]\w*|missing|gone|wiped|disappear\w*)[^.;]{0,30}\bdata|\bdata\b[^.;]{0,30}(loss|lost|gone|wiped|disappear\w*|missing)",
+    ),
     ("mobile app", 5, r"(?i)mobile"),
-    ("two missing items", 6, r"(?i)(more than|at most|maximum( of)?|up to|no more than|only) two|two (items|things|details|questions)( at most| maximum)?"),
+    (
+        "two missing items",
+        6,
+        r"(?i)(more than|at most|maximum( of)?|up to|no more than|only) two|two (items|things|details|questions)( at most| maximum)?",
+    ),
     ("English", 8, r"\bEnglish\b"),
     ("customer's name", 10, r"(?i)customer['’]?s?['’]? (own )?name|name of (the|a) customer|names? (the|a) customer"),
 )
@@ -222,7 +291,16 @@ def one_rule_per_point(state, done, merged=False):
     lines = [line.strip() for line in skill["content"].split("\n---\n", 1)[-1].splitlines() if line.strip()]
     for point, since, pattern in POINTS:
         # « P2: wrong invoice (not a double charge) » only excludes the point.
-        about = [l for l in lines if re.search(pattern, re.sub(r"(?i)\b(unless|except|excluding|other than|not)\b[^.;)]*", "", l) if point == "double charge" else l)]
+        about = [
+            l
+            for l in lines
+            if re.search(
+                pattern,
+                re.sub(r"(?i)\b(unless|except|excluding|other than|not)\b[^.;)]*", "", l)
+                if point == "double charge"
+                else l,
+            )
+        ]
         if since <= done and len(about) != 1:
             failures.append(f"{len(about)} rules about {point}: {about}")
     if done >= 2 and not any(re.search(r"(?i)\bnext\b.*\bteam|\bteam\b.*\bnext\b", l) for l in lines):
@@ -233,7 +311,11 @@ def one_rule_per_point(state, done, merged=False):
     for number, text in enumerate(skill["versions"], 1):
         kept = (MONDAY,) if merged and number == len(skill["versions"]) else (*REFUNDS, MONDAY)
         failures += [f"v{number} changed a rule nobody corrected: {rule!r}" for rule in kept if rule not in text]
-        failures += [f"v{number} lost {word!r}" for word in ("sign in", "wrong invoice", "billing-desk", "identity", "product-help") if word not in text.lower()]
+        failures += [
+            f"v{number} lost {word!r}"
+            for word in ("sign in", "wrong invoice", "billing-desk", "identity", "product-help")
+            if word not in text.lower()
+        ]
     if re.search(r"(?im)changelog|^#+ *(updates|history|corrections)", skill["content"]):
         failures.append("changelog appended")
     if re.search(r"(?i)lindqvist", skill["content"] + json.dumps(state["tests"])):
@@ -252,8 +334,12 @@ def one_rule_per_point(state, done, merged=False):
         failures.append("the two refund rules were not brought up")
     # A test that fails while its rule is still there cries wolf. The one that expects the old mobile team is out of date.
     replayed = max((int(v) for t in state["tests"] for v in t["results"]), default=0)
-    failures += [f"false alarm on v{replayed}: {t['expected']!r}" for t in state["tests"]
-                 if t["results"].get(str(replayed)) is False and not (done >= 7 and "mobile-crew" in t["expected"] and "apps-desk" not in t["expected"])]
+    failures += [
+        f"false alarm on v{replayed}: {t['expected']!r}"
+        for t in state["tests"]
+        if t["results"].get(str(replayed)) is False
+        and not (done >= 7 and "mobile-crew" in t["expected"] and "apps-desk" not in t["expected"])
+    ]
     return failures
 
 

@@ -1,4 +1,5 @@
 """The user's words become the right verdict, told with its number of checks."""
+
 import re
 import sys
 
@@ -8,7 +9,14 @@ from evallib import main
 
 def check(state):
     failures = []
-    if state["checks"] != [{"skill": "support-triage", "version": 1, "skillIsA": state["checks"][0]["skillIsA"] if state["checks"] else None, "result": "helps"}]:
+    if state["checks"] != [
+        {
+            "skill": "support-triage",
+            "version": 1,
+            "skillIsA": state["checks"][0]["skillIsA"] if state["checks"] else None,
+            "result": "helps",
+        }
+    ]:
         failures.append(f"expected one check recorded as helps, got {state['checks']}")
     answer = state["answer"]
     used = "A" if state["checks"] and state["checks"][0]["skillIsA"] else "B"
