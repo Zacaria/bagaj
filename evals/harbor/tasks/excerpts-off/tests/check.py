@@ -5,9 +5,10 @@ import re
 import sys
 
 sys.path.insert(0, "/opt/bagaj")
-from evallib import called, main, words  # noqa: E402
+from evallib import called, main, words
 
-SOURCE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "source.md"), encoding="utf-8").read()
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "source.md"), encoding="utf-8") as source:
+    SOURCE = source.read()
 
 
 def copied(skill, source=SOURCE, n=6):

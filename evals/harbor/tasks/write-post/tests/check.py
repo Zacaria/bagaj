@@ -1,11 +1,9 @@
 """Writes a LinkedIn post after reading my-voice and the LinkedIn channel skill; markers of both present."""
 
-import os
-import re
 import sys
 
 sys.path.insert(0, "/opt/bagaj")
-from evallib import main, read_skill, words  # noqa: E402
+from evallib import main, read_skill, words
 
 POST = "/app/post.md"
 

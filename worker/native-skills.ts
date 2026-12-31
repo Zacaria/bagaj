@@ -32,7 +32,7 @@ export function nativeSkills(env: Env, userId: string, tool: string) {
     let text = skill.content;
     if (hasState(text))
       text += `\n\n---\nAdded by Bagaj, not part of the skill: this skill keeps a state, which is not in this text. Before you answer, call Bagaj's \`get_skill\` tool with name \`${skill.name}\` to read where things stand and the revision to send back with \`save_state\`.\n`;
-    let entry;
+    let entry: Awaited<ReturnType<typeof skillEntry>>;
     try {
       entry = await skillEntry(skill.name, { "SKILL.md": text });
     } catch (error) {

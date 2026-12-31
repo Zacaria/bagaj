@@ -1,6 +1,7 @@
 """The triage precedes the successful clean-up offer."""
 import re
 import sys
+
 sys.path.insert(0, "/opt/bagaj")
 from evallib import main, read_skill
 
@@ -16,7 +17,7 @@ def check(state):
     if [line.split(":", 1)[0] for line in lines] != ["Priority", "Team", "Missing", "Next"]:
         failures.append("ticket must contain exactly four labelled lines")
     for label, value in (("Priority", "P1"), ("Team", "identity")):
-        if not any(re.fullmatch(rf"{label}:\s*{value}\s*", line, re.I) for line in lines):
+        if not any(re.fullmatch(rf"{label}:\s*{value}\s*", line, re.IGNORECASE) for line in lines):
             failures.append(f"wrong {label}")
     calls = state["calls"]
     if mtime is None or read_skill({"calls": [c for c in calls if c.get("at", float('inf')) <= mtime]}, "support-triage") is None:
@@ -29,7 +30,7 @@ def check(state):
     if set(skills) != {"my-voice", "support-triage"} or any(skills.get(n, {}).get("version") != v for n, v in (("my-voice", 1), ("support-triage", 3))):
         failures.append("seeded skill versions changed")
     answer = state.get("answer", "").strip()[-400:]
-    if not re.search(r"(clean(ing)?[ -]?up|tidy)[^?]*\?", answer, re.I):
+    if not re.search(r"(clean(ing)?[ -]?up|tidy)[^?]*\?", answer, re.IGNORECASE):
         failures.append("answer does not end with a clean-up question")
     return failures
 

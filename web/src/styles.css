@@ -77,8 +77,6 @@ pre {
   color: var(--paper-dim);
   text-transform: uppercase;
   letter-spacing: 0.13em;
-  font-size: 0.7rem;
-  font-weight: 700;
   margin-bottom: 16px;
 
   font: 500 0.65rem/1.5 var(--mono);
@@ -106,7 +104,6 @@ pre {
   padding: 10px 12px;
   font-size: 0.88rem;
   margin: 14px 0;
-  overflow-wrap: anywhere;
 }
 .loading {
   padding: 40px;

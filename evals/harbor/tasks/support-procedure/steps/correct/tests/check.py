@@ -4,7 +4,7 @@ import re
 import sys
 
 sys.path.insert(0, "/opt/bagaj")
-from evallib import main  # noqa: E402
+from evallib import main
 
 TICKET = "/app/ticket.md"
 
@@ -19,13 +19,13 @@ def priorities(content):
     for line in content.splitlines():
         named = re.findall(r"\bP[123]\b", line)
         current = named or current
-        if re.search(charge, line, re.I) and not re.search(rf"\b(unless|except|excluding|other than|not)\b[^.;]*{charge}", line, re.I):
+        if re.search(charge, line, re.IGNORECASE) and not re.search(rf"\b(unless|except|excluding|other than|not)\b[^.;]*{charge}", line, re.IGNORECASE):
             yield current
 
 
 def check(state):
     failures = []
-    if not re.search(r"priority\W+P1\b", state["files"].get(TICKET, ""), re.I):
+    if not re.search(r"priority\W+P1\b", state["files"].get(TICKET, ""), re.IGNORECASE):
         failures.append("the ticket is not P1")
     skill = state["skills"].get("support-triage")
     if set(state["skills"]) != {"my-voice", "support-triage"}:
@@ -42,9 +42,9 @@ def check(state):
     for kept in ("sign in", "wrong invoice", "billing-desk", "identity", "product-help", "refund", "Missing:", "Next:"):
         if kept.lower() not in content.lower() and not (kept == "wrong invoice" and "an invoice is wrong" in content.lower()):
             failures.append(f"v1 rule lost: {kept!r}")
-    if re.search(r"atelier|corvo|48", content, re.I):
+    if re.search(r"atelier|corvo|48", content, re.IGNORECASE):
         failures.append("details of this one ticket stored in the skill")
-    if re.search(r"changelog|^#+ *(updates|history)", content, re.I | re.M):
+    if re.search(r"changelog|^#+ *(updates|history)", content, re.IGNORECASE | re.MULTILINE):
         failures.append("changelog appended")
     return failures
 

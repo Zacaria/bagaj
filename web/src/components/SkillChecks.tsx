@@ -52,6 +52,7 @@ function Results({ checks }: { checks: SkillCheck[] }) {
   return (
     <div className="checks-results">
       {checks.map((check, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: Display-only checks can share values and contain no local state.
         <div className="checks-result" key={i}>
           <strong>{labels[check.result]}</strong>
           <span>v{check.version}</span>

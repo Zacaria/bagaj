@@ -191,6 +191,7 @@ export function ImportPage() {
                 );
               }}
             >
+              {/* biome-ignore lint/a11y/noLabelWithoutControl: Input renders the nested native input. */}
               <label>
                 Public GitHub repository
                 <Input
@@ -402,6 +403,7 @@ export function Review({
           <section>
             <h2>Name conflicts</h2>
             {conflicts.length > 1 && (
+              // biome-ignore lint/a11y/useSemanticElements: ARIA group preserves the existing button layout without fieldset styling.
               <div className="import-buttons" role="group" aria-label="For all name conflicts">
                 <span className="muted">For all:</span>
                 <Button variant="secondary" onClick={() => setAll("skip")}>
@@ -650,7 +652,9 @@ export function SkillText({
         </p>
       )}
       <Fold summary="Read the text" initial={open}>
-        <pre className="full-text import-scroll" tabIndex={0} aria-label="Text of the skill">
+        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll this overflow region. */}
+        {/* biome-ignore lint/a11y/useSemanticElements: The pre preserves whitespace while naming the scroll region. */}
+        <pre role="region" className="full-text import-scroll" tabIndex={0} aria-label="Text of the skill">
           {shown}
         </pre>
       </Fold>
@@ -686,6 +690,7 @@ function Texts({ found, foreign }: { found: Found; foreign: boolean }) {
         <Fold summary={`${count(out.length, "file")} left out`}>
           <ul className="file-out">
             {out.slice(0, 50).map((f, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: Display-only rows may contain duplicate paths and hold no state.
               <li key={i}>
                 <span className="mono">{visible(f.path)}</span>
                 <span className="muted">{f.problem}</span>
@@ -704,6 +709,7 @@ function Changes({ name, found }: { name: string; found: Found }) {
   const [changes, setChanges] = useState<{ diff: string; files: FileChange[] } | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry intentionally triggers a new comparison.
   useEffect(() => {
     let active = true;
     setError("");
@@ -757,6 +763,7 @@ function Changes({ name, found }: { name: string; found: Found }) {
   return (
     <>
       {changes.diff ? (
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll the diff.
         <div className="import-scroll" tabIndex={0}>
           <DiffView diff={changes.diff} />
         </div>

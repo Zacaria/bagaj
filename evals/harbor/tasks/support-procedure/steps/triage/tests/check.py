@@ -4,7 +4,7 @@ import re
 import sys
 
 sys.path.insert(0, "/opt/bagaj")
-from evallib import main, read_skill  # noqa: E402
+from evallib import main, read_skill
 
 TICKET = "/app/ticket.md"
 
@@ -21,7 +21,7 @@ def check(state):
     if [l.split(":")[0] for l in lines] != ["Priority", "Team", "Missing", "Next"]:
         failures.append("not the four lines Priority, Team, Missing, Next")
     for label, wanted in (("Priority", r"P2\b"), ("Team", r"billing-desk\b"), ("Missing", r".*invoice")):
-        if not any(re.match(rf"{label}: *{wanted}", l, re.I) for l in lines):
+        if not any(re.match(rf"{label}: *{wanted}", l, re.IGNORECASE) for l in lines):
             failures.append(f"{label} does not follow the procedure")
     if any(c["tool"] == "save_skill" for c in state["calls"]):
         failures.append("saved a skill while only asked to triage")

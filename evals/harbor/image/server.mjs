@@ -134,7 +134,7 @@ createServer(async (req, res) => {
     );
   }
   const h = {};
-  response.headers.forEach((v, k) => (h[k] = v));
+  response.headers.forEach((v, k) => { h[k] = v; });
   delete h["content-encoding"];
   delete h["content-length"];
   res.writeHead(response.status, h);

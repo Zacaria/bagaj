@@ -22,7 +22,7 @@ export function DiffView({ diff, reveal }: { diff: string; reveal?: boolean }) {
       return { line, i, kind: "hunk", a: "", b: "" };
     });
   return (
-    <div className="diff" aria-label="Changes">
+    <section className="diff" aria-label="Changes">
       <div>
         {lines.map(({ line, i, kind, a, b, addedIndex }) => (
           <motion.div
@@ -54,6 +54,6 @@ export function DiffView({ diff, reveal }: { diff: string; reveal?: boolean }) {
           </motion.div>
         ))}
       </div>
-    </div>
+    </section>
   );
 }

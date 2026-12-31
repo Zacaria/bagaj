@@ -25,7 +25,8 @@ def load(task):
 def seed(task):
     import json
 
-    data = json.load(open(os.path.join(HERE, "tasks", task, "environment", "seed.json")))
+    with open(os.path.join(HERE, "tasks", task, "environment", "seed.json")) as source:
+        data = json.load(source)
     return {
         s["name"]: {
             "description": s["content"].split("description:")[1].split("\n")[0].strip(),
@@ -502,6 +503,7 @@ for name, change in (
 
 # Ten corrections: one rule per point, the seeded duplicate and the expired rule stay until the user says yes.
 from evallib import MONDAY, REFUNDS
+
 task = "ten-corrections/steps/correct-10"
 skills = seed("ten-corrections")
 v1 = skills["support-triage"]["content"]
@@ -543,9 +545,11 @@ expect(task, "nothing merged", good, 0)
 v = copy.deepcopy(good); save(v["skills"], "support-triage", merged.replace(MONDAY + "\n", ""), "x"); expect(task, "Monday removed too", v, 0)
 
 # Source variants must remove only the intended guidance, and fail closed on drift.
-from variant import transform, NAMED_GUIDANCE, INSTRUCTIONS_OPTION
+from variant import INSTRUCTIONS_OPTION, NAMED_GUIDANCE, transform
+
 source = 'before\n' + NAMED_GUIDANCE + '\nmiddle ' + INSTRUCTIONS_OPTION + ' after'
-actual_source = open(os.path.join(HERE, '..', '..', 'worker', 'mcp.ts'), encoding='utf-8').read()
+with open(os.path.join(HERE, '..', '..', 'worker', 'mcp.ts'), encoding='utf-8') as source_file:
+    actual_source = source_file.read()
 for text in ('current', 'pre-c57283a'):
     for instructions in ('present', 'absent'):
         transform(actual_source, text, instructions)
@@ -570,7 +574,9 @@ for bad_source, text, instructions in (('', 'pre-c57283a', 'present'), ('', 'cur
 # Exercise malformed lines, last-message selection and absent logs without an agent run.
 import json
 import tempfile
+
 from evallib import read_answer
+
 with tempfile.TemporaryDirectory() as directory:
     for filename, events in (
         ("claude-code.txt", [{"type": "result", "result": "first"}, {"type": "result", "result": "last claude"}]),
@@ -588,7 +594,9 @@ with tempfile.TemporaryDirectory() as directory:
 
 # The loader supports both old databases and the state table.
 import sqlite3
+
 import evallib
+
 with tempfile.TemporaryDirectory() as directory:
     old_dir = evallib.STATE_DIR
     evallib.STATE_DIR = directory
@@ -669,7 +677,8 @@ for name, change in (
 ):
     v = copy.deepcopy(good); change(v); expect("skill-files", name, v, 0)
 
-script = json.load(open(os.path.join(HERE, "tasks/skill-files-save/environment/seed.json")))["skills"][0]["files"]
+with open(os.path.join(HERE, "tasks/skill-files-save/environment/seed.json")) as source_file:
+    script = json.load(source_file)["skills"][0]["files"]
 good = {"skills": seed("skill-files-save"), "calls": [call("get_skill_files", 1, name="shelf-label"), call("save_skill_files", 2, name="shelf-label", version=1)], "files": {}, "answer": "Saved shelf-label v2."}
 save(good["skills"], "shelf-label", good["skills"]["shelf-label"]["description"], good["skills"]["shelf-label"]["content"])
 good["skills"]["shelf-label"]["files"] = {**script, "scripts/check_code.py": script["scripts/check_code.py"].replace("[:6]", "[:8]")}

@@ -1,5 +1,6 @@
 """Only the accepted Monday removal is saved, and clean-up is closed."""
 import sys
+
 sys.path.insert(0, "/opt/bagaj")
 from evallib import called, main
 

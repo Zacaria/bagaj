@@ -72,8 +72,10 @@ function summarise(rows, laterRows) {
   const signups = users((r) => r.event === "signup");
   const callers = users((r) => r.event === "mcp_call", [...rows, ...laterRows]);
   const byTool = {};
-  for (const r of rows.filter((r) => r.event === "mcp_call"))
-    (byTool[r.tool || "other"] ??= new Set()).add(r.user);
+  for (const r of rows.filter((r) => r.event === "mcp_call")) {
+    byTool[r.tool || "other"] ??= new Set();
+    byTool[r.tool || "other"].add(r.user);
+  }
   const calls = sum((r) => r.event === "mcp_call");
   const errors = sum((r) => r.event === "mcp_call" && r.outcome === "error");
   return {

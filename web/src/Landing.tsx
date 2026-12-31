@@ -75,7 +75,10 @@ function InlineCode({ text }: { text: string }) {
     <>
       {text
         .split(/(`[^`]+`)/g)
-        .map((part, i) => (part.startsWith("`") ? <code key={i}>{part.slice(1, -1)}</code> : part))}
+        .map((part, i) => (part.startsWith("`") ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: Text fragments can repeat and have no state.
+          <code key={i}>{part.slice(1, -1)}</code>
+        ) : part))}
     </>
   );
 }
@@ -139,6 +142,7 @@ export function CopyBlock({
               part === " " || part === "\n" ? (
                 part
               ) : (
+                // biome-ignore lint/suspicious/noArrayIndexKey: Text fragments can repeat and have no state.
                 <span key={i} className="nowrap">
                   {part}
                 </span>
@@ -164,7 +168,7 @@ export function InstallPicker() {
     <>
       <div className="install-tabs" role="tablist" aria-label="AI tools">
         {tools.map((item, index) => (
-          <button
+          <button type="button"
             key={item.id}
             id={`tool-${item.id}`}
             role="tab"
@@ -234,6 +238,7 @@ export function Landing({
   const [mode, setMode] = useState<Mode>(next ? "in" : "up");
   const [authKey, setAuthKey] = useState(0);
   const focusAccount = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A new auth card needs focus after it mounts.
   useEffect(() => {
     if (!focusAccount.current) return;
     focusAccount.current = false;
@@ -270,15 +275,15 @@ export function Landing({
             Pricing
           </a>
           {signedIn ? (
-            <button className="lp-button" onClick={openSkills}>
+            <button type="button" className="lp-button" onClick={openSkills}>
               Open my skills
             </button>
           ) : (
             <>
-              <button className="lp-signin" onClick={() => goAccount("in")}>
+              <button type="button" className="lp-signin" onClick={() => goAccount("in")}>
                 Sign in
               </button>
-              <button className="lp-button" onClick={() => goAccount("up", true)}>
+              <button type="button" className="lp-button" onClick={() => goAccount("up", true)}>
                 Create account
               </button>
             </>
@@ -411,7 +416,7 @@ export function Landing({
                   {plan.line && <p className="price-line">{plan.line}</p>}
                   {plan.limits && <p className="price-limits">{plan.limits}</p>}
                   {plan.action.create ? (
-                    <button className="lp-button" onClick={create}>
+                    <button type="button" className="lp-button" onClick={create}>
                       {signedIn ? "Open my skills" : plan.action.label} <span>↗</span>
                     </button>
                   ) : plan.action.href ? (
@@ -419,7 +424,7 @@ export function Landing({
                       {plan.action.label} <span>↗</span>
                     </a>
                   ) : (
-                    <button className="lp-button" disabled>
+                    <button type="button" className="lp-button" disabled>
                       {plan.action.label}
                     </button>
                   )}
@@ -451,7 +456,7 @@ export function Landing({
               </p>
             )}
             {signedIn ? (
-              <button className="lp-button" onClick={openSkills}>
+              <button type="button" className="lp-button" onClick={openSkills}>
                 Open my skills <span>↗</span>
               </button>
             ) : (

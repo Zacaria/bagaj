@@ -54,7 +54,7 @@ export function frontValue(front: string, key: string): string {
   }
   if (first.startsWith("'") && joined.endsWith("'")) return joined.slice(1, -1).replace(/''/g, "'");
   const uncommented = values.map((line, i) =>
-    line.replace(i ? /(^|\s)#[^]*/ : /\s#[^]*/, "").trimEnd(),
+    line.replace(i ? /(^|\s)#[\s\S]*/ : /\s#[\s\S]*/, "").trimEnd(),
   );
   return fold(uncommented.join("\n").trim());
 }

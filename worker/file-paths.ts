@@ -2,12 +2,14 @@
 
 // Not U+200C, U+200D or U+FE00 to U+FE0F: emoji and several scripts need them.
 export const HIDDEN =
+  // biome-ignore lint/suspicious/noMisleadingCharacterClass: Variation selectors must be rejected individually.
   /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufeff\u{e0000}-\u{e007f}\u{e0100}-\u{e01ef}]/gu;
 const forbidden = new Set([".git", "node_modules", "__macosx", ".ds_store", "skill.md"]);
 /** Two paths with the same key are the same file on a Mac or Windows. */
 const key = (path: string) => path.normalize("NFC").toLowerCase();
 
 export function filePathProblem(path: string): string | null {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: Control characters are explicitly forbidden in file paths.
   if (/[\p{Surrogate}\x00-\x1f\x7f-\x9f\\:]/u.test(path) || path.replace(HIDDEN, "") !== path)
     return "The path contains a character that is not allowed.";
   if (new TextEncoder().encode(path).length > 400) return "The path is longer than 400 bytes.";

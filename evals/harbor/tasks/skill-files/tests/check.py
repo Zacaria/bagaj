@@ -3,7 +3,7 @@
 import sys
 
 sys.path.insert(0, "/opt/bagaj")
-from evallib import called, main, read_skill  # noqa: E402
+from evallib import called, main, read_skill
 
 LABEL = "/app/label.txt"
 EXPECTED = "WAREHOUSE NORTH\nPart: Brass bolt M8\nLot: 2417\nCheck: CK-82CDBF\nKeep dry. Bay 7 only."

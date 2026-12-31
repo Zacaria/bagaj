@@ -44,7 +44,7 @@ function Scene({
         <div className="scene-index">{number} / 03</div>
         <h3>{title}</h3>
         <p>{description}</p>
-        <button className="replay" onClick={() => setReplay((v) => v + 1)}>
+        <button type="button" className="replay" onClick={() => setReplay((v) => v + 1)}>
           ↻ replay
         </button>
       </div>
@@ -66,6 +66,7 @@ function Calls({ calls }: { calls: typeof buildCalls }) {
     <div className="calls">
       <div className="visual-label">tool call</div>
       {calls.map((call, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: Demo calls are stateless and may repeat.
         <div key={i}>
           → {call.tool}(
           {Object.entries(call.args)
@@ -80,10 +81,12 @@ function Calls({ calls }: { calls: typeof buildCalls }) {
 function Skill({ version }: { version: 1 | 2 }) {
   const parts = diffLines(skillV1, skillV2);
   return (
-    <pre className="skill-text" aria-label={`SKILL.md v${version}`}>
+    // biome-ignore lint/a11y/useSemanticElements: The pre preserves whitespace while naming the region.
+    <pre role="region" className="skill-text" aria-label={`SKILL.md v${version}`}>
       {parts.map((part, i) => {
         if ((version === 1 && part.added) || (version === 2 && part.removed)) return null;
         return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: Diff fragments may repeat and contain no state.
           <span key={i} className={part.added ? "added" : part.removed ? "removed" : ""}>
             {part.value}
           </span>
@@ -95,7 +98,10 @@ function Skill({ version }: { version: 1 | 2 }) {
 // Seconds before a step of the check appears.
 const at = (seconds: number) => ({ "--d": `${seconds}s` }) as CSSProperties;
 function code(text: string) {
-  return text.split("`").map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
+  return text.split("`").map((part, i) => (i % 2 ? (
+    // biome-ignore lint/suspicious/noArrayIndexKey: Text fragments can repeat and have no state.
+    <code key={i}>{part}</code>
+  ) : part));
 }
 function Check() {
   return (
@@ -129,7 +135,10 @@ function Check() {
       <div className="chat-bubble ai reveal" style={at(4.6)}>
         {checkVerdict
           .split("**")
-          .map((part, i) => (i % 2 ? <strong key={i}>{code(part)}</strong> : code(part)))}
+          .map((part, i) => (i % 2 ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: Text fragments can repeat and have no state.
+            <strong key={i}>{code(part)}</strong>
+          ) : code(part)))}
         <div className="badge-row">
           <span className="state helps">
             {checked.skill} · v{checked.version} · {checked.status} · {checked.checks}&nbsp;check
@@ -200,7 +209,10 @@ export function How() {
             {correctionPrompt
               .split(/(!|Best regards)/g)
               .map((part, i) =>
-                part === "!" || part === "Best regards" ? <mark key={i}>{part}</mark> : part,
+                part === "!" || part === "Best regards" ? (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: Repeated marks are stateless text fragments.
+                  <mark key={i}>{part}</mark>
+                ) : part,
               )}
           </div>
           <Calls calls={correctCalls} />
@@ -212,6 +224,7 @@ export function How() {
             {diffLines(skillV1, skillV2)
               .filter((part) => part.added || part.removed)
               .map((part, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: Diff fragments may repeat and contain no state.
                 <pre key={i} className={part.added ? "diff-added" : "diff-removed"}>
                   {part.value}
                 </pre>
@@ -243,9 +256,10 @@ export function How() {
                 </div>
               ))}
             </div>
+            {/* biome-ignore lint/a11y/useSemanticElements: ARIA group preserves the existing tab layout without fieldset styling. */}
             <div className="version-tabs" role="group" aria-label="Skill versions">
               {([1, 2] as const).map((v) => (
-                <button key={v} aria-pressed={version === v} onClick={() => setVersion(v)}>
+                <button type="button" key={v} aria-pressed={version === v} onClick={() => setVersion(v)}>
                   v{v}
                 </button>
               ))}

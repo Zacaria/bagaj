@@ -13,12 +13,23 @@ Keep one change per pull request and describe what it changes for someone using 
 
 ## Commit and pull request titles
 
-Write commit subjects and pull request titles in English using `type(scope)!: description`: a lowercase alphabetic type, an optional non-empty scope without spaces or parentheses, an optional `!` for a breaking change, a colon and space, and a description starting with a non-whitespace character. Pull request titles are checked by CI.
+Write commit subjects and pull request titles in English using `type(scope)!: description`: a lowercase alphabetic type, an optional non-empty scope without spaces or parentheses, an optional `!` for a breaking change, a colon and space, and a description starting with a non-whitespace character. CI checks the pull request title, every commit message against conventional commit rules, and the code.
 
 Examples:
 
 - `feat(search): add saved searches`
 - `fix!: remove the legacy endpoint`
+
+## Lint
+
+Run the same code checks locally:
+
+```sh
+uvx ruff@0.17.8 check .
+npx --yes @biomejs/biome@2.6.12 lint .
+```
+
+Optionally install Lefthook and run `lefthook install` to check staged files and commit messages on commit, and all code on push.
 
 ## Releases
 

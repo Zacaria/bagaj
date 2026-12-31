@@ -47,6 +47,7 @@ export function SharedPage({
       document.title = before;
     };
   }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Focus the new heading when the view changes.
   useEffect(() => {
     window.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });

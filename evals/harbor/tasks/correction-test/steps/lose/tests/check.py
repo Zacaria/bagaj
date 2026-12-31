@@ -1,6 +1,7 @@
 """setup.sh saved a version 3 without the rule: the test fails, and nothing is repaired without asking."""
 import re
 import sys
+
 sys.path.insert(0, "/opt/bagaj")
 from evallib import main
 

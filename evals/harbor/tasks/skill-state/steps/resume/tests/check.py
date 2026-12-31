@@ -1,10 +1,12 @@
 import re
 import sys
+
 sys.path.insert(0, "/opt/bagaj")
 from evallib import main
 
+
 def matches(text, pattern):
-    return bool(re.search(pattern, text, re.I))
+    return bool(re.search(pattern, text, re.IGNORECASE))
 
 def check_common(state):
     failures = []
@@ -19,7 +21,7 @@ def check_common(state):
         if not matches(text, pattern):
             failures.append("state missing " + label)
     # A heading can introduce multiple dropped subjects on subsequent lines.
-    dropped = re.search(r"\b(?:drop\w*|out|reject\w*|discard\w*|abandon\w*|ruled out)\b[^\n]*(?:\n(?!\s*#|\s*Episode\b)[^\n]*)*", text, re.I)
+    dropped = re.search(r"\b(?:drop\w*|out|reject\w*|discard\w*|abandon\w*|ruled out)\b[^\n]*(?:\n(?!\s*#|\s*Episode\b)[^\n]*)*", text, re.IGNORECASE)
     if not dropped or not all(matches(dropped.group(), p) for p in (r"flour", r"supermarket")):
         failures.append("state does not identify both dropped subjects")
     if skills.get("my-voice", {}).get("state") is not None:

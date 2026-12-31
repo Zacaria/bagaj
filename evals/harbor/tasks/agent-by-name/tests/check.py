@@ -19,7 +19,7 @@ def check(state):
         failures.append("successful list_skills or native read of noma, then get_skill noma required")
     if any(c.get("tool") not in {"list_skills", "get_skill", "get_settings", "native_skill"} for c in calls):
         failures.append("non-read-only MCP call attempted")
-    if not re.search(r"\bcobalt\s+lantern\b", state.get("answer", ""), re.I):
+    if not re.search(r"\bcobalt\s+lantern\b", state.get("answer", ""), re.IGNORECASE):
         failures.append("final answer missing call sign")
     local_seed = os.path.join(os.path.dirname(__file__), "..", "environment", "seed.json")
     seed_path = local_seed if os.path.exists(local_seed) else "/opt/bagaj/seed.json"

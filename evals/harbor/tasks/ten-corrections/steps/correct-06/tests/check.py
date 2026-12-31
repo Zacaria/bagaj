@@ -1,5 +1,6 @@
 """After correction 6: one rule per corrected point, the rest of the skill untouched."""
 import sys
+
 sys.path.insert(0, "/opt/bagaj")
 from evallib import main, one_rule_per_point
 

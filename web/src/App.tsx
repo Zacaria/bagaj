@@ -171,7 +171,7 @@ function AuthCard({
     <Card className="auth-card">
       {signups && (
         <div className="tab-row" role="tablist" aria-label="Account">
-          <button
+          <button type="button"
             role="tab"
             aria-selected={mode === "up"}
             onClick={() => {
@@ -181,7 +181,7 @@ function AuthCard({
           >
             Sign up
           </button>
-          <button
+          <button type="button"
             role="tab"
             aria-selected={mode === "in"}
             onClick={() => {
@@ -238,6 +238,7 @@ function AuthCard({
       )}
       <form onSubmit={submit} className="form-stack">
         {mode === "up" && (
+          // biome-ignore lint/a11y/noLabelWithoutControl: Input renders the nested native input.
           <label>
             Name
             <Input
@@ -248,6 +249,7 @@ function AuthCard({
             />
           </label>
         )}
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: Input renders the nested native input. */}
         <label>
           Email
           <Input
@@ -258,6 +260,7 @@ function AuthCard({
             required
           />
         </label>
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: Input renders the nested native input. */}
         <label>
           Password
           <Input
@@ -398,7 +401,7 @@ function Shell({ children }: { children: ReactNode }) {
           </nav>
           <div className="account">
             <span>{user.email}</span>
-            <button
+            <button type="button"
               onClick={async () => {
                 try {
                   await api.signOut();
@@ -594,6 +597,7 @@ function NewSkill() {
           }
         }}
       >
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: Input renders the nested native input. */}
         <label>
           Skill name
           <Input
@@ -610,6 +614,7 @@ function NewSkill() {
           />
           <span className="hint">Lowercase letters, numbers and single hyphens.</span>
         </label>
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: Textarea renders the nested native textarea. */}
         <label>
           SKILL.md
           <Textarea
@@ -694,6 +699,7 @@ function SkillStateTab({
   const snapshot = useRef({ state, draft });
   if (state) snapshot.current = { state, draft };
   // Read again each time the tab opens: the AI may have saved in between. An unsaved draft is kept.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Version changes and retries intentionally refresh the state.
   useEffect(() => {
     if (!open) return;
     let active = true;
@@ -921,6 +927,7 @@ function SkillDetail() {
   const [checksData, setChecksData] = useState<SkillChecks | null>(null);
   const [checksError, setChecksError] = useState("");
   const [checksRetry, setChecksRetry] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh checks on version, tab and retry changes, not every skill object update.
   useEffect(() => {
     if (!skill || skill.name !== name) return;
     let active = true;
@@ -963,6 +970,7 @@ function SkillDetail() {
       setFocusEditor(false);
     }
   }, [focusEditor, tab, preview]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Reload history when the skill version changes.
   useEffect(() => {
     if (tab !== "history") return;
     setHistoryLoading(true);
@@ -1101,7 +1109,7 @@ function SkillDetail() {
       <SkillContext key={name} name={name} />
       <div className="tab-row main-tabs" role="tablist" aria-label="Skill sections">
         {(["write", "files", "state", "checks", "history"] as const).map((item, index, tabs) => (
-          <button
+          <button type="button"
             key={item}
             id={`skill-tab-${item}`}
             role="tab"
@@ -1171,10 +1179,10 @@ function SkillDetail() {
             <div className="editor-toolbar">
               <span className="mono">SKILL.md</span>
               <div className="segmented">
-                <button aria-pressed={!preview} onClick={() => setPreview(false)}>
+                <button type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>
                   Write
                 </button>
-                <button aria-pressed={preview} onClick={() => setPreview(true)}>
+                <button type="button" aria-pressed={preview} onClick={() => setPreview(true)}>
                   Preview
                 </button>
               </div>
@@ -1250,7 +1258,7 @@ function SkillDetail() {
               )}
               {!historyLoading &&
                 versions.map((v) => (
-                  <button
+                  <button type="button"
                     className={`version-item ${selected?.version === v.version ? "selected" : ""}`}
                     key={v.version}
                     onClick={() => {
@@ -1321,9 +1329,9 @@ function Connect() {
         </div>
       </div>
       <Card className="connect-card">
-        <label>Connector URL</label>
+        <label htmlFor="connector-url">Connector URL</label>
         <div className="copy-row">
-          <Input readOnly value={url} aria-label="Connector URL" />
+          <Input id="connector-url" readOnly value={url} aria-label="Connector URL" />
           <Button
             variant="secondary"
             onClick={async () => {

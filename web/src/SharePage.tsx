@@ -23,6 +23,7 @@ export function useLoad<T>(load: () => Promise<T>) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Reload only on explicit retry, not on each new loader reference.
   useEffect(() => {
     let active = true;
     setData(null);

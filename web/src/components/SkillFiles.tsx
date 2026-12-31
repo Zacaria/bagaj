@@ -120,6 +120,7 @@ function FileRow({
   const [error, setError] = useState("");
   const [failed, setFailed] = useState("");
   const [attempt, setAttempt] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Load on open or retry; content and reader changes must not restart the request.
   useEffect(() => {
     if (!open || content) return;
     let active = true;
@@ -194,7 +195,9 @@ function FileRow({
             {shown !== content.text.slice(0, SHOWN) && (
               <Warning>This text contains invisible characters, shown as [U+…].</Warning>
             )}
-            <pre className="full-text" tabIndex={0} aria-label={`Content of ${path}`}>
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll file contents. */}
+            {/* biome-ignore lint/a11y/useSemanticElements: The pre preserves whitespace while naming the scroll region. */}
+            <pre role="region" className="full-text" tabIndex={0} aria-label={`Content of ${path}`}>
               {shown}
             </pre>
             {content.text.length > SHOWN && <p className="muted">Download to read the rest</p>}

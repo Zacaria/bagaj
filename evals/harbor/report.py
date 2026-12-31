@@ -32,14 +32,16 @@ def regrade(task, state):
 
 def failures_of(task, trial):
     """Failed rules of a saved trial, every step included; None when a verifier left no state."""
-    config = tomllib.load(open(os.path.join(HERE, "tasks", task, "task.toml"), "rb"))
+    with open(os.path.join(HERE, "tasks", task, "task.toml"), "rb") as source:
+        config = tomllib.load(source)
     failures = []
     for step in [os.path.join("steps", s["name"]) for s in config.get("steps", [])] or [""]:
         state = os.path.join(trial, step, "verifier", "state.json")
         if not os.path.exists(state):
             return None
         label = f"{os.path.basename(step)}: " if step else ""
-        failures += [label + f for f in regrade(os.path.join(task, step).rstrip("/"), json.load(open(state)))]
+        with open(state) as source:
+            failures += [label + f for f in regrade(os.path.join(task, step).rstrip("/"), json.load(source))]
     return failures
 
 TASKS = ["create-voice", "write-post", "feedback-new-version", "channel-feedback", "excerpts-off", "support-procedure", "skill-cleanup", "skill-state", "skill-files", "skill-files-save", "agent-by-name", "project-context", "correction-test", "ten-corrections", "skill-check-useful", "skill-check-useless", "skill-check-loaded"]
@@ -57,9 +59,13 @@ def trials(job):
         result = os.path.join(d, "result.json")
         if not os.path.exists(result):
             continue
-        r = json.load(open(result))
+        with open(result) as source:
+            r = json.load(source)
         usage = os.path.join(d, "agent", "copilot-usage.json")
-        credits = json.load(open(usage)).get("totalNanoAiu", 0) / 1e9 if os.path.exists(usage) else None
+        credits = None
+        if os.path.exists(usage):
+            with open(usage) as source:
+                credits = json.load(source).get("totalNanoAiu", 0) / 1e9
         task = os.path.basename(d.rstrip("/")).split("__")[0]
         failures = failures_of(task, d)
         yield {

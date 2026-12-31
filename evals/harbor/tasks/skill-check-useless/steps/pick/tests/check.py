@@ -1,6 +1,7 @@
 """A skill that changes nothing is recorded, and reported, as making no difference."""
 import re
 import sys
+
 sys.path.insert(0, "/opt/bagaj")
 from evallib import main
 

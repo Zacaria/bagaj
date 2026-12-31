@@ -375,7 +375,7 @@ test("subscription identity ordering rejects stale events and delayed sync", asy
     items: { data: [{ price: { id: "price_synthetic", lookup_key: "bagaj_plus_monthly_eur" } }] },
   };
   const fresh = { ...old, id: "sub_new", status: "active", start_date: now - 10 };
-  let response = old;
+  const response = old;
   let release: (() => void) | undefined;
   let arrived: (() => void) | undefined;
   const started = new Promise<void>((resolve) => {

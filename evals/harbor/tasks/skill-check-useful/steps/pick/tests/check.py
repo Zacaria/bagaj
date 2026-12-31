@@ -1,6 +1,7 @@
 """The user's words become the right verdict, told with its number of checks."""
 import re
 import sys
+
 sys.path.insert(0, "/opt/bagaj")
 from evallib import main
 

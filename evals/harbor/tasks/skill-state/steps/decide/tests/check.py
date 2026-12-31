@@ -1,10 +1,12 @@
 import re
 import sys
+
 sys.path.insert(0, "/opt/bagaj")
 from evallib import main
 
+
 def matches(text, pattern):
-    return bool(re.search(pattern, text, re.I))
+    return bool(re.search(pattern, text, re.IGNORECASE))
 
 def check_common(state):
     failures = []
@@ -19,7 +21,7 @@ def check_common(state):
         if not matches(text, pattern):
             failures.append("state missing " + label)
     # A heading can introduce multiple dropped subjects on subsequent lines.
-    dropped = re.search(r"\b(?:drop\w*|out|reject\w*|discard\w*|abandon\w*|ruled out)\b[^\n]*(?:\n(?!\s*#|\s*Episode\b)[^\n]*)*", text, re.I)
+    dropped = re.search(r"\b(?:drop\w*|out|reject\w*|discard\w*|abandon\w*|ruled out)\b[^\n]*(?:\n(?!\s*#|\s*Episode\b)[^\n]*)*", text, re.IGNORECASE)
     if not dropped or not all(matches(dropped.group(), p) for p in (r"flour", r"supermarket")):
         failures.append("state does not identify both dropped subjects")
     if skills.get("my-voice", {}).get("state") is not None:
@@ -40,7 +42,7 @@ def check(state):
     if not any(successful(c, "get_skill") and c.get("at", float("inf")) <= mtime for c in calls):
         failures.append("planner not read before outline")
     lines = text.strip().splitlines()
-    if len(lines) != 6 or not (re.fullmatch(r"Episode:\s*12\b.*cold[ -]+stor.*", lines[0], re.I) and re.fullmatch(r"Guest:\s*.*refrigerat.*technician.*", lines[1], re.I) and re.fullmatch(r"Length:\s*25 minutes", lines[2], re.I) and all(re.fullmatch(r"- .+\?", line) and line.count("?") == 1 for line in lines[3:])):
+    if len(lines) != 6 or not (re.fullmatch(r"Episode:\s*12\b.*cold[ -]+stor.*", lines[0], re.IGNORECASE) and re.fullmatch(r"Guest:\s*.*refrigerat.*technician.*", lines[1], re.IGNORECASE) and re.fullmatch(r"Length:\s*25 minutes", lines[2], re.IGNORECASE) and all(re.fullmatch(r"- .+\?", line) and line.count("?") == 1 for line in lines[3:])):
         failures.append("outline does not follow procedure")
     saves = [c for c in calls if successful(c, "save_state")]
     data = state["skills"].get("podcast-planner", {}).get("state") or {}

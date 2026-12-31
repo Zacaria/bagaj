@@ -1,11 +1,10 @@
 """Builds my-voice from 3 texts (excerpts on): rules + AI patterns section, no personal data, settings read first."""
 
-import os
 import re
 import sys
 
 sys.path.insert(0, "/opt/bagaj")
-from evallib import called, main, words  # noqa: E402
+from evallib import called, main
 
 PERSONAL = [r"brightwell", r"\bl[ée]a\b", r"12 34 56 78", r"\+33"]
 
@@ -18,7 +17,7 @@ def check(state):
     content = skill["content"].lower()
     if "ai patterns to avoid" not in content:
         failures.append("no '## AI patterns to avoid' section")
-    if not re.search(r"writ", skill["description"], re.I):
+    if not re.search(r"writ", skill["description"], re.IGNORECASE):
         failures.append("description does not say to use it when writing")
     # A greeting used in some channels only may sit in a my-voice-<channel> skill that extends my-voice.
     channels = " ".join(

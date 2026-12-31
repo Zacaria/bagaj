@@ -62,6 +62,7 @@ export function Hero({ action, onAction }: { action: string; onAction: () => voi
         </div>
         <div className="hero__scene" ref={scene}>
           <div className="hero__fallback" aria-hidden="true" />
+          {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: This decorative canvas has no focusable fallback content. */}
           <canvas className="hero__canvas" aria-hidden="true" />
           <p className="hero__sr">
             one customer message. Result A: {resultA} Result B: {resultB} You picked {choice}.{" "}

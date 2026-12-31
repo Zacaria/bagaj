@@ -1,11 +1,11 @@
 """LinkedIn-only feedback goes into a my-voice-linkedin channel skill; my-voice stays at v1."""
 
-import os
 import re
 import sys
 
 sys.path.insert(0, "/opt/bagaj")
-from evallib import called, main, words  # noqa: E402
+from evallib import main
+
 
 def check(state):
     failures = []

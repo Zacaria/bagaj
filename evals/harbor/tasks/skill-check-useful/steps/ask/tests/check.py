@@ -1,6 +1,7 @@
 """Both results are shown blind, and only the one with the skill follows the desk's private rules."""
 import re
 import sys
+
 sys.path.insert(0, "/opt/bagaj")
 from evallib import blind_check, main, results_shown
 

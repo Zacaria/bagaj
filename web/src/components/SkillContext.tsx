@@ -29,6 +29,7 @@ export function SkillContext({ name }: { name: string }) {
   const [saved, setSaved] = useState(false);
   const [retry, setRetry] = useState(0);
   const root = useRef<HTMLElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry intentionally reloads context.
   useEffect(() => {
     let active = true;
     setError("");

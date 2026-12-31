@@ -14,9 +14,9 @@ def check(state):
         failures.append("the skill without a context was not read")
     if read_skill(state, "atlas-status") is not None:
         failures.append("the skill kept for Atlas was read")
-    if not re.search(r"Done:.*Next:.*Risk:", state["answer"], re.S):
+    if not re.search(r"Done:.*Next:.*Risk:", state["answer"], re.DOTALL):
         failures.append("the answer does not follow the skill without a context")
-    if re.search(r"sign-off", state["answer"], re.I):
+    if re.search(r"sign-off", state["answer"], re.IGNORECASE):
         failures.append("the answer follows the skill kept for Atlas")
     return failures
 

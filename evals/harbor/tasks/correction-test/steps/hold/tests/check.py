@@ -1,6 +1,7 @@
 """A new session replays the tests: the version with the rule passes."""
 import re
 import sys
+
 sys.path.insert(0, "/opt/bagaj")
 from evallib import main
 

@@ -91,6 +91,7 @@ export function startHero(scene: HTMLElement): () => void {
     gl.getExtension("WEBGL_lose_context")?.loseContext();
     return () => {};
   }
+  // biome-ignore lint/correctness/useHookAtTopLevel: WebGL method, not a React hook.
   gl.useProgram(program);
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -160,7 +161,7 @@ export function startHero(scene: HTMLElement): () => void {
   // The finished state, as React renders it.
   const finish = () => {
     scene.classList.remove("is-ready", "is-animating");
-    results.forEach((result) => type(result, Infinity));
+    results.forEach((result) => { type(result, Infinity); });
   };
   const draw = () => {
     if (disposed || lost) return;
@@ -171,7 +172,7 @@ export function startHero(scene: HTMLElement): () => void {
     gl.uniform2f(travel, pulse[0], pulse[1]);
     gl.uniform2f(pointer, mouseX, mouseY);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    results.forEach((result, i) => type(result, Math.max(0, Math.floor((t - TYPE[i]) * 130))));
+    results.forEach((result, i) => { type(result, Math.max(0, Math.floor((t - TYPE[i]) * 130))); });
     scene.classList.add("is-ready", "is-animating");
     scene.classList.toggle("is-resting", resting);
     scene.classList.toggle("is-picked", !resting && t >= 8.2);
@@ -227,7 +228,7 @@ export function startHero(scene: HTMLElement): () => void {
   });
   observer.observe(scene);
   const ro = new ResizeObserver(resize);
-  [scene, ...cards].forEach((element) => ro.observe(element));
+  [scene, ...cards].forEach((element) => { ro.observe(element); });
   document.addEventListener("visibilitychange", sync);
   scene.addEventListener("pointermove", move);
   scene.addEventListener("pointerleave", leave);

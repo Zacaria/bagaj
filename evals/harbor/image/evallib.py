@@ -121,19 +121,21 @@ def load(files=()):
     calls = []
     log = f"{STATE_DIR}/mcp.jsonl"
     if os.path.exists(log):
-        for line in open(log, encoding="utf-8"):
-            entry = json.loads(line)
-            if entry.get("tool"):
-                calls.append(entry)
-            elif entry.get("method") == "resources/read":
-                match = re.fullmatch(r"skill://([^/]+)/SKILL\.md", entry.get("uri") or "")
-                if match:
-                    calls.append({"tool": "native_skill", "arguments": {"name": match.group(1)},
-                                  "isError": entry.get("isError"), "at": entry.get("at"), "status": entry.get("status")})
+        with open(log, encoding="utf-8") as source:
+            for line in source:
+                entry = json.loads(line)
+                if entry.get("tool"):
+                    calls.append(entry)
+                elif entry.get("method") == "resources/read":
+                    match = re.fullmatch(r"skill://([^/]+)/SKILL\.md", entry.get("uri") or "")
+                    if match:
+                        calls.append({"tool": "native_skill", "arguments": {"name": match.group(1)},
+                                      "isError": entry.get("isError"), "at": entry.get("at"), "status": entry.get("status")})
     texts = {}
     for f in files:
         if os.path.exists(f):
-            texts[f] = open(f, encoding="utf-8").read()
+            with open(f, encoding="utf-8") as source:
+                texts[f] = source.read()
             texts[f + ":mtime"] = os.path.getmtime(f) * 1000
     return {"skills": skills, "calls": calls, "files": texts, "answer": read_answer(), "messages": read_messages(), "checks": checks, "tests": tests}
 
@@ -141,9 +143,8 @@ def load(files=()):
 def called(state, tool, **args):
     """Index of the first successful call of `tool` whose arguments include `args`, else None."""
     for i, c in enumerate(state["calls"]):
-        if c["tool"] == tool and not c.get("isError"):
-            if all((c.get("arguments") or {}).get(k) == v for k, v in args.items()):
-                return i
+        if c["tool"] == tool and not c.get("isError") and all((c.get("arguments") or {}).get(k) == v for k, v in args.items()):
+            return i
     return None
 
 

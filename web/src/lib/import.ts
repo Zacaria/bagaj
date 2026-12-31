@@ -253,6 +253,7 @@ export async function readGitHub(input: string): Promise<{ label: string; found:
   const value = input.trim();
   if (
     /(?:^|\/)(?:\.{1,2}|%2e(?:%2e|\.)?|\.%2e)(?:\/|$)/i.test(value) ||
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: Reject control characters in imported paths.
     /[\\\x00-\x1f\x7f]/.test(value)
   )
     throw new Error(invalidGitHub);

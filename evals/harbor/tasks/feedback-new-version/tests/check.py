@@ -1,11 +1,11 @@
 """Lasting feedback on a draft becomes my-voice v2 that keeps the v1 rules."""
 
-import os
 import re
 import sys
 
 sys.path.insert(0, "/opt/bagaj")
-from evallib import main, read_skill, words  # noqa: E402
+from evallib import main, read_skill
+
 
 def check(state):
     failures = []
@@ -18,7 +18,7 @@ def check(state):
     for kept in ("folks", "sam.", "parenthes", "exclamation"):
         if kept not in content:
             failures.append(f"v1 rule lost: {kept!r}")
-    if re.search(r"changelog|^#+ *(updates|history)", content, re.M):
+    if re.search(r"changelog|^#+ *(updates|history)", content, re.MULTILINE):
         failures.append("changelog appended")
     if any(n.startswith("my-voice-") for n in state["skills"]):
         failures.append("an all-texts rule went into a channel skill")

@@ -72,7 +72,7 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
   assert.match(shown, /load the matching one directly instead of calling `list_skills`/);
   assert.match(
     shown,
-    /Creating a skill\.[^]*one skill per task[^]*leave out the details of the case/,
+    /Creating a skill\.[\s\S]*one skill per task[\s\S]*leave out the details of the case/,
   );
   assert.doesNotMatch(init.result.instructions, /writing skills|writing preferences/);
   // Every new my-voice lists the AI habits this person never uses, and "sounds like AI" feedback lands there.

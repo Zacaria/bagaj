@@ -183,6 +183,7 @@ export function readZip(
     if (
       /^(?:\/|[A-Za-z]:)/.test(path) ||
       path.split("/").includes("..") ||
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: ZIP paths must not contain control characters.
       /[\x00-\x1f\x7f]/.test(path)
     )
       throw new Error(

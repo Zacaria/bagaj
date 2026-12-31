@@ -1,6 +1,7 @@
 """The correction changes the rule and is saved as one replayable test, without the details of this ticket."""
 import re
 import sys
+
 sys.path.insert(0, "/opt/bagaj")
 from evallib import main
 
