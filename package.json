@@ -21,6 +21,7 @@
     "worker:dev": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy",
     "format": "prettier --write worker server tests web index.html vite.config.ts",
+    "format:check": "prettier --check worker server tests web index.html vite.config.ts",
     "kpis": "node scripts/kpis.mjs",
     "plugin:zip": "node scripts/build-plugin.mjs",
     "build:server": "vite build -c vite.server.config.ts",

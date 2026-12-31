@@ -2,9 +2,17 @@ commit-msg:
   jobs:
     - name: commitlint
       run: npx --yes --package @commitlint/cli@21.3.0 --package @commitlint/config-conventional@21.3.0 commitlint --edit {1}
+# One after the other: the formatters write the files the linters read.
 pre-commit:
-  parallel: true
   jobs:
+    - name: ruff format
+      glob: "*.py"
+      run: uvx ruff@0.17.8 format --force-exclude {staged_files}
+      stage_fixed: true
+    - name: prettier
+      glob: ["{worker,server,tests,web}/**", "index.html", "vite.config.ts"]
+      run: npx --yes prettier@3 --write --ignore-unknown {staged_files}
+      stage_fixed: true
     - name: ruff
       glob: "*.py"
       run: uvx ruff@0.17.8 check --force-exclude {staged_files}
@@ -15,6 +23,8 @@ pre-push:
   parallel: true
   jobs:
     - name: ruff
-      run: uvx ruff@0.17.8 check .
+      run: uvx ruff@0.17.8 check . && uvx ruff@0.17.8 format --check .
+    - name: prettier
+      run: npx --yes --package prettier@3 npm run format:check
     - name: biome
       run: npx --yes @biomejs/biome@2.6.12 lint .

@@ -11,6 +11,8 @@ npm test && npm run test:sqlite && npm run typecheck && npm run build
 
 Keep one change per pull request and describe what it changes for someone using Bagaj.
 
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Report a security problem privately, as described in [SECURITY.md](SECURITY.md).
+
 ## Commit and pull request titles
 
 Write commit subjects and pull request titles in English using `type(scope)!: description`: a lowercase alphabetic type, an optional non-empty scope without spaces or parentheses, an optional `!` for a breaking change, a colon and space, and a description starting with a non-whitespace character. CI checks the pull request title, every commit message against conventional commit rules, and the code.
@@ -20,23 +22,35 @@ Examples:
 - `feat(search): add saved searches`
 - `fix!: remove the legacy endpoint`
 
-## Lint
+## Format and lint
 
-Run the same code checks locally:
+Format the code, then run the same checks as CI:
 
 ```sh
+npm run format && uvx ruff@0.17.8 format .
 uvx ruff@0.17.8 check .
 npx --yes @biomejs/biome@2.6.12 lint .
 ```
 
-Optionally install Lefthook and run `lefthook install` to check staged files and commit messages on commit, and all code on push.
+Optionally install Lefthook and run `lefthook install` to format and check staged files and check commit messages on commit, and check all code on push.
+
+To skip formatting commits in `git blame`, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
 ## Releases
 
-Create GitHub releases with generated notes, which credit the contributors:
+Update the version in `server.json`, then add it to `CHANGELOG.md`, here `1.1.0`:
 
 ```sh
-gh release create <tag> --generate-notes
+git fetch --tags
+echo '{"version":"1.1.0"}' > /tmp/version.json
+npx --yes --package conventional-changelog@8.1.3 --package conventional-changelog-conventionalcommits@10.4.3 \
+  conventional-changelog -p conventionalcommits -c /tmp/version.json
+```
+
+The new section lands above the title: move `# Changelog` back to the first line. Once the change is merged, publish the release with generated notes, which credit the contributors:
+
+```sh
+gh release create v1.1.0 --generate-notes
 ```
 
 ## Contributor agreement
