@@ -68,9 +68,16 @@ Stop Bagaj for a few seconds so the copy is complete:
 
 ```sh
 docker compose stop
-docker compose cp bagaj:/data ./bagaj-backup
+docker compose cp bagaj:/data/. ./bagaj-backup
 docker compose start
 ```
+
+The trailing `/.` copies the contents into the same folder on each run.
+If an earlier backup created `bagaj-backup/data/`, keep a copy of both
+folders and check which contains the skills you want. To restore the nested
+copy, use `./bagaj-backup/data/.` as the source in the restore command below.
+For a fresh snapshot without files deleted since the last backup, move the
+old backup aside before copying.
 
 The folder holds your skills, your password hash and the session secret: keep it private.
 
