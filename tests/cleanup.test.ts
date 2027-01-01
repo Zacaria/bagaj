@@ -6,6 +6,16 @@ import { fixture, origin } from "./helpers";
 import { makeServer } from "../worker/mcp";
 import { getCleanup, recordCleanup, saveSkill, updateSettings } from "../worker/skills";
 
+type Result = {
+  user: { id: string };
+  message: string;
+  cleanupFrequency: string;
+  cleanup: { due: boolean; next: string };
+  recorded: string;
+  nextOfferAfter: string;
+  guide: string;
+};
+
 const day = 86400000;
 const content = (name: string, value: string) =>
   `---\nname: ${name}\ndescription: A task\n---\n${value}\n`;
@@ -13,7 +23,7 @@ const content = (name: string, value: string) =>
 test("clean-up timing, corrections, isolation and settings", async (t) => {
   const f = await fixture(t),
     cookie = await f.account("cleanup@example.test");
-  const { user } = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
+  const { user } = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as Result;
   const id = user.id;
   assert.deepEqual(await getCleanup(f.DB, id), { due: false });
   await recordCleanup(f.DB, id, "done");
@@ -55,17 +65,17 @@ test("clean-up timing, corrections, isolation and settings", async (t) => {
   assert.deepEqual(await getCleanup(f.DB, id), { due: false });
   const bad = await f.call("/api/settings", "PUT", { cleanupFrequency: "daily" }, cookie);
   assert.equal(bad.status, 400);
-  assert.equal(((await bad.json()) as any).message, "Invalid clean-up frequency.");
+  assert.equal(((await bad.json()) as Result).message, "Invalid clean-up frequency.");
   assert.equal(
     (
       (await (
         await f.call("/api/settings", "PUT", { cleanupFrequency: "weekly" }, cookie)
-      ).json()) as any
+      ).json()) as Result
     ).cleanupFrequency,
     "weekly",
   );
   assert.equal(
-    ((await (await f.call("/api/settings", "GET", undefined, cookie)).json()) as any)
+    ((await (await f.call("/api/settings", "GET", undefined, cookie)).json()) as Result)
       .cleanupFrequency,
     "weekly",
   );
@@ -75,8 +85,8 @@ test("corrections rank only retained skills after the last clean-up", async (t) 
   const f = await fixture(t),
     cookie = await f.account("rank@example.test");
   const otherCookie = await f.account("other@example.test");
-  const { user } = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
-  const other = (await (await f.call("/api/me", "GET", undefined, otherCookie)).json()) as any;
+  const { user } = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as Result;
+  const other = (await (await f.call("/api/me", "GET", undefined, otherCookie)).json()) as Result;
   for (const [name, count] of [
     ["alpha", 3],
     ["beta", 3],
@@ -117,7 +127,7 @@ test("corrections rank only retained skills after the last clean-up", async (t) 
 test("MCP offers and records clean-up without changing skills", async (t) => {
   const f = await fixture(t),
     cookie = await f.account("mcp-cleanup@example.test");
-  const { user } = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
+  const { user } = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as Result;
   await saveSkill(f.env, user.id, "alpha", content("alpha", "one"), "web");
   await f.DB.prepare("UPDATE skills SET createdAt=? WHERE userId=?")
     .bind(Date.now() - 31 * day, user.id)
@@ -131,7 +141,7 @@ test("MCP offers and records clean-up without changing skills", async (t) => {
     await server.close();
   });
   const call = async (name: string, args = {}) =>
-    (await client.callTool({ name, arguments: args })).structuredContent as any;
+    (await client.callTool({ name, arguments: args })).structuredContent as Result;
   assert.equal((await call("get_settings")).cleanupFrequency, "monthly");
   const listed = await call("list_skills");
   assert.equal(listed.cleanup.due, true);
@@ -142,9 +152,9 @@ test("MCP offers and records clean-up without changing skills", async (t) => {
   assert.match(offer.guide, new RegExp(origin + "/settings"));
   assert.equal((await call("list_skills")).cleanup.due, false);
   assert.deepEqual(await call("skill_cleanup", { step: "done" }), { recorded: "done" });
-  assert.equal(
-    (await f.DB.prepare("SELECT version FROM skills WHERE userId=?").bind(user.id).first<any>())!
-      .version,
-    1,
-  );
+  const row = await f.DB.prepare("SELECT version FROM skills WHERE userId=?")
+    .bind(user.id)
+    .first<{ version: number }>();
+  assert.ok(row);
+  assert.equal(row.version, 1);
 });

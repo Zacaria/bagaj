@@ -6,6 +6,15 @@ import { fixture, origin } from "./helpers";
 import worker from "../worker/index";
 import { makeServer } from "../worker/mcp";
 
+type Result = {
+  user: { id: string };
+  characters: number;
+  image: number;
+  skills: { image: number | null }[];
+  skill: { image: number | null; version: number; updatedAt: number };
+  versions: unknown[];
+};
+
 const path = "/api/skills/alpha/image";
 const png = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const jpeg = Uint8Array.from([255, 216, 255, 1]);
@@ -36,8 +45,8 @@ test("image bytes, validation, isolation and lifecycle", async (t) => {
   for (const method of ["GET", "PUT", "DELETE"])
     assert.equal((await raw(method, method === "PUT" ? png : undefined, b)).status, 404);
   assert.equal((await raw("PUT", png, a, { origin: "https://foreign.example" })).status, 403);
-  const before = (await (await f.call("/api/skills/alpha", "GET", undefined, a)).json()) as any;
-  const usage = (await (await f.call("/api/usage", "GET", undefined, a)).json()) as any;
+  const before = (await (await f.call("/api/skills/alpha", "GET", undefined, a)).json()) as Result;
+  const usage = (await (await f.call("/api/usage", "GET", undefined, a)).json()) as Result;
   let previous = 0;
   for (const [bytes, type] of [
     [png, "image/png"],
@@ -47,7 +56,7 @@ test("image bytes, validation, isolation and lifecycle", async (t) => {
     await new Promise((resolve) => setTimeout(resolve, 3));
     const saved = await raw("PUT", bytes, a);
     assert.equal(saved.status, 200, await saved.clone().text());
-    const stamp = ((await saved.json()) as any).image;
+    const stamp = ((await saved.json()) as Result).image;
     assert.ok(stamp > previous);
     previous = stamp;
     const response = await raw("GET", undefined, a);
@@ -56,11 +65,12 @@ test("image bytes, validation, isolation and lifecycle", async (t) => {
     assert.equal(response.headers.get("cache-control"), "no-store");
     assert.deepEqual(new Uint8Array(await response.arrayBuffer()), bytes);
     assert.equal(
-      ((await (await f.call("/api/skills", "GET", undefined, a)).json()) as any).skills[0].image,
+      ((await (await f.call("/api/skills", "GET", undefined, a)).json()) as Result).skills[0].image,
       stamp,
     );
     assert.equal(
-      ((await (await f.call("/api/skills/alpha", "GET", undefined, a)).json()) as any).skill.image,
+      ((await (await f.call("/api/skills/alpha", "GET", undefined, a)).json()) as Result).skill
+        .image,
       stamp,
     );
   }
@@ -71,16 +81,16 @@ test("image bytes, validation, isolation and lifecycle", async (t) => {
   assert.equal((await raw("PUT", large.subarray(0, 102400), a)).status, 200);
   assert.equal((await raw("PUT", large, a)).status, 413);
   assert.equal((await raw("PUT", png, a, { "content-length": "102401" })).status, 413);
-  const after = (await (await f.call("/api/skills/alpha", "GET", undefined, a)).json()) as any;
+  const after = (await (await f.call("/api/skills/alpha", "GET", undefined, a)).json()) as Result;
   assert.equal(after.skill.version, before.skill.version);
   assert.equal(after.skill.updatedAt, before.skill.updatedAt);
   assert.equal(
-    ((await (await f.call("/api/skills/alpha/versions", "GET", undefined, a)).json()) as any)
+    ((await (await f.call("/api/skills/alpha/versions", "GET", undefined, a)).json()) as Result)
       .versions.length,
     1,
   );
   assert.equal(
-    ((await (await f.call("/api/usage", "GET", undefined, a)).json()) as any).characters,
+    ((await (await f.call("/api/usage", "GET", undefined, a)).json()) as Result).characters,
     usage.characters,
   );
   await f.call("/api/skills/alpha", "PUT", { content }, b);
@@ -92,7 +102,7 @@ test("image bytes, validation, isolation and lifecycle", async (t) => {
     large.subarray(0, 102400),
   );
   assert.deepEqual(new Uint8Array(await (await raw("GET", undefined, b)).arrayBuffer()), jpeg);
-  const id = ((await (await f.call("/api/me", "GET", undefined, a)).json()) as any).user.id;
+  const id = ((await (await f.call("/api/me", "GET", undefined, a)).json()) as Result).user.id;
   const server = makeServer(f.env, id),
     client = new Client({ name: "test", version: "1" });
   const [x, y] = InMemoryTransport.createLinkedPair();
@@ -111,10 +121,12 @@ test("image bytes, validation, isolation and lifecycle", async (t) => {
   assert.equal((await raw("DELETE", undefined, a)).status, 200);
   assert.equal((await raw("GET", undefined, a)).status, 404);
   assert.equal(
-    ((await (await f.call("/api/skills/alpha", "GET", undefined, a)).json()) as any).skill.image,
+    ((await (await f.call("/api/skills/alpha", "GET", undefined, a)).json()) as Result).skill.image,
     null,
   );
   assert.equal((await raw("DELETE", undefined, a)).status, 200);
   await f.call("/api/skills/alpha", "DELETE", undefined, b);
-  assert.equal((await f.DB.prepare("SELECT COUNT(*) AS n FROM skill_images").first<any>())!.n, 0);
+  const count = await f.DB.prepare("SELECT COUNT(*) AS n FROM skill_images").first<{ n: number }>();
+  assert.ok(count);
+  assert.equal(count.n, 0);
 });

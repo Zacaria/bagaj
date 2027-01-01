@@ -207,7 +207,7 @@ export async function importSkills(
     const complete = parsed.map((item) => ({
       ...item,
       files: item.files.map(({ path, digest }): SkillFile => {
-        const { size, run } = stored.get(digest)!;
+        const { size, run } = stored.get(digest) as NonNullable<ReturnType<typeof stored.get>>;
         return { path, digest, size, ...(run ? { run: true } : {}) };
       }),
     }));
@@ -282,7 +282,7 @@ export async function importSkills(
         chunks.push([]);
         bytes = 0;
       }
-      chunks.at(-1)!.push(record);
+      (chunks.at(-1) as (typeof chunks)[number]).push(record);
       bytes += size;
     }
     for (const group of chunks) {

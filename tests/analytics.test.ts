@@ -5,8 +5,9 @@ import { aiTool } from "../worker/analytics";
 import { fixture, origin } from "./helpers";
 
 test("product events: sign-up, AI tool connected, MCP calls and skill saves, pseudonymous only", async (t) => {
-  const points: { indexes: string[]; blobs: string[]; doubles: number[] }[] = [];
-  const events = { writeDataPoint: (p: any) => points.push(p) };
+  type Point = { indexes: string[]; blobs: string[]; doubles: number[] };
+  const points: Point[] = [];
+  const events = { writeDataPoint: (p: Point) => points.push(p) };
   const f = await fixture(t, { EVENTS: events } as never);
   const email = "carol@example.test";
   const cookie = await f.account(email);
@@ -17,7 +18,7 @@ test("product events: sign-up, AI tool connected, MCP calls and skill saves, pse
   const redirect_uri = "https://client.example/callback",
     verifier = "y".repeat(43),
     challenge = createHash("sha256").update(verifier).digest("base64url");
-  const client: any = await (
+  const client: { client_id: string } = await (
     await f.call("/oauth/register", "POST", {
       client_name: "Claude Code",
       redirect_uris: [redirect_uri],
@@ -32,10 +33,10 @@ test("product events: sign-up, AI tool connected, MCP calls and skill saves, pse
     state: "s",
     resource: origin + "/mcp",
   };
-  const approved: any = await (
+  const approved: { redirect: string } = await (
     await f.call("/api/oauth/approve", "POST", { ...p, expectedUserId: user.id }, cookie)
   ).json();
-  const tokens: any = await (
+  const tokens: { access_token: string } = await (
     await f.call("/oauth/token", "POST", {
       grant_type: "authorization_code",
       client_id: client.client_id,

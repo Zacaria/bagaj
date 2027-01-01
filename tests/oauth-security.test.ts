@@ -40,7 +40,8 @@ test("the client's opaque state comes back whole, up to 4096 characters", async 
   // OpenAI's plugin dashboard sends 753 characters.
   const state = "s".repeat(4096);
   const back = await consent(env, "user-a", { ...params, state }, false);
-  assert.equal(new URL(back!).searchParams.get("state"), state);
+  assert.ok(back);
+  assert.equal(new URL(back).searchParams.get("state"), state);
   assert.equal(await validateRequest(env, { ...params, state: state + "s" }), null);
 });
 

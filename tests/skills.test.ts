@@ -75,7 +75,9 @@ test("skills API lists the full folded description", async (t) => {
     a,
   );
   assert.equal(response.status, 200, await response.clone().text());
-  const list: any = await (await f.call("/api/skills", "GET", undefined, a)).json();
+  const list: { skills: { description: string }[] } = await (
+    await f.call("/api/skills", "GET", undefined, a)
+  ).json();
   assert.equal(list.skills[0].description, "Use for writing");
 });
 
@@ -87,7 +89,7 @@ test("skills version history, isolation, validation and settings", async (t) => 
   const save = async (content: string) => {
     const r = await f.call("/api/skills/my-voice", "PUT", { content }, a);
     assert.equal(r.status, 200, await r.clone().text());
-    return (await r.json()) as any;
+    return (await r.json()) as { version: number; diff: string; changed: boolean };
   };
   const v1 = await save(text("First"));
   assert.equal(v1.version, 1);
@@ -108,14 +110,14 @@ test("skills version history, isolation, validation and settings", async (t) => 
     ).status,
     400,
   );
-  const versions: any = await (
+  const versions: { versions: { version: number }[] } = await (
     await f.call("/api/skills/my-voice/versions", "GET", undefined, a)
   ).json();
   assert.deepEqual(
-    versions.versions.map((v: any) => v.version),
+    versions.versions.map((v) => v.version),
     [2, 1],
   );
-  const history: any = await (
+  const history: { version: { diff: string } } = await (
     await f.call("/api/skills/my-voice/versions/2", "GET", undefined, a)
   ).json();
   assert.match(history.version.diff, /-First/);
@@ -136,7 +138,8 @@ test("skills version history, isolation, validation and settings", async (t) => 
   });
   assert.equal(attack.status, 403);
   assert.equal(
-    ((await (await f.call("/api/settings", "GET", undefined, a)).json()) as any).excerpts,
+    ((await (await f.call("/api/settings", "GET", undefined, a)).json()) as { excerpts: boolean })
+      .excerpts,
     true,
   );
   const concurrent = await Promise.all(
@@ -145,13 +148,13 @@ test("skills version history, isolation, validation and settings", async (t) => 
     ),
   );
   assert.ok(concurrent.every((r) => r.status === 200 || r.status === 409));
-  const savedVersions: any = await (
+  const savedVersions: { versions: { version: number }[] } = await (
     await f.call("/api/skills/my-voice/versions", "GET", undefined, a)
   ).json();
   const count = concurrent.filter((r) => r.status === 200).length;
   assert.equal(savedVersions.versions.length, 2 + count);
   assert.deepEqual(
-    savedVersions.versions.map((v: any) => v.version),
+    savedVersions.versions.map((v) => v.version),
     Array.from({ length: 2 + count }, (_, i) => 2 + count - i),
   );
 });

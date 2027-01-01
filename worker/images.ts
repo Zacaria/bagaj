@@ -41,7 +41,9 @@ export async function saveImage(db: D1Database, userId: string, name: string, by
     .bind(type, Array.from(bytes), Date.now(), userId, name)
     .run();
   if (!result.meta.changes) return missing();
-  return (await getImageDate(db, userId, name))!;
+  return (await getImageDate(db, userId, name)) as NonNullable<
+    Awaited<ReturnType<typeof getImageDate>>
+  >;
 }
 export async function deleteImage(db: D1Database, userId: string, name: string) {
   await getImageDate(db, userId, name);

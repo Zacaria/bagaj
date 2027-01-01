@@ -81,7 +81,9 @@ export const setupPrompt = (origin = "https://bagaj.io") =>
     "If you can't, guide me one step at a time and wait for me after each step:",
     ...installTools(origin)
       .filter((t) => t.steps)
-      .map((t) => `- ${t.name}: ${t.copy.replaceAll("\n", ", ")}. ${t.steps!.join(" ")}`),
+      .map(
+        (t) => `- ${t.name}: ${t.copy.replaceAll("\n", ", ")}. ${(t.steps as string[]).join(" ")}`,
+      ),
     "",
     "Once Bagaj is connected, ask me how I do a task I often give you and save it as a skill in Bagaj.",
   ].join("\n");

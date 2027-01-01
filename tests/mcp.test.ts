@@ -3,6 +3,17 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { fixture, origin } from "./helpers";
 
+type Tokens = { access_token: string; refresh_token: string };
+type Tool = { name: string; description: string; title: string; annotations: object };
+type RpcResponse = {
+  result: {
+    instructions: string;
+    tools: Tool[];
+    structuredContent: { skill: Record<string, unknown>; skills: Record<string, unknown>[] };
+    content: { text: string }[];
+  };
+};
+
 test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
   const f = await fixture(t),
     cookie = await f.account("alice@example.test");
@@ -14,7 +25,7 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
     redirect_uris: [redirect_uri],
   });
   assert.equal(reg.status, 201);
-  const client: any = await reg.json();
+  const client: { client_id: string } = await reg.json();
   const p = {
     client_id: client.client_id,
     redirect_uri,
@@ -26,7 +37,9 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
   };
   const auth = await f.call("/oauth/authorize?" + new URLSearchParams(p));
   assert.equal(auth.status, 302);
-  assert.equal(new URL(auth.headers.get("location")!).pathname, "/authorize");
+  const location = auth.headers.get("location");
+  assert.ok(location);
+  assert.equal(new URL(location).pathname, "/authorize");
   const { user } = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as {
     user: { id: string };
   };
@@ -37,7 +50,7 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
     cookie,
   );
   assert.equal(approval.status, 200, await approval.clone().text());
-  const approved: any = await approval.json();
+  const approved: { redirect: string } = await approval.json();
   const code = new URL(approved.redirect).searchParams.get("code");
   const tokensResponse = await f.call("/oauth/token", "POST", {
     grant_type: "authorization_code",
@@ -47,14 +60,14 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
     code_verifier: verifier,
   });
   assert.equal(tokensResponse.status, 200, await tokensResponse.clone().text());
-  const tokens: any = await tokensResponse.json();
+  const tokens: Tokens = await tokensResponse.json();
   const rpc = async (method: string, params: unknown, id = 1) => {
     const r = await f.call("/mcp", "POST", { jsonrpc: "2.0", id, method, params }, undefined, {
       authorization: "Bearer " + tokens.access_token,
       accept: "application/json, text/event-stream",
     });
     assert.equal(r.status, 200, await r.clone().text());
-    return (await r.json()) as any;
+    return (await r.json()) as RpcResponse;
   };
   const init = await rpc("initialize", {
     protocolVersion: "2025-03-26",
@@ -98,7 +111,7 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
   const tools = (await rpc("tools/list", {})).result.tools;
   // Copilot CLI only shows tool descriptions to its model: the read-before-writing rule and the
   // literal greeting must live there too (evals/harbor, pass 2).
-  const described = Object.fromEntries(tools.map((tool: any) => [tool.name, tool.description]));
+  const described = Object.fromEntries(tools.map((tool: Tool) => [tool.name, tool.description]));
   assert.match(
     described.list_skills,
     /^When a request starts with an unfamiliar first name, it may name a saved skill: call list_skills, then get_skill for the matching skill; if none matches, do the task as usual\./,
@@ -144,7 +157,7 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
     openWorldHint: false,
   };
   const write = { ...read, readOnlyHint: false, idempotentHint: false };
-  assert.deepEqual(tools.map((tool: any) => [tool.name, tool.title, tool.annotations]).sort(), [
+  assert.deepEqual(tools.map((tool: Tool) => [tool.name, tool.title, tool.annotations]).sort(), [
     ["get_settings", "Get skill settings", read],
     ["get_skill", "Read a skill", read],
     ["get_skill_files", "Read a skill's files", read],
@@ -192,7 +205,7 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
   };
   const rotated = await f.call("/oauth/token", "POST", refresh);
   assert.equal(rotated.status, 200);
-  const fresh: any = await rotated.json();
+  const fresh: Tokens = await rotated.json();
   assert.equal((await f.call("/oauth/token", "POST", refresh)).status, 400);
   assert.equal(
     (
@@ -206,7 +219,7 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
     ).status,
     400,
   );
-  const connections: any = await (
+  const connections: { connections: { lastUsedAt: number }[] } = await (
     await f.call("/api/connections", "GET", undefined, cookie)
   ).json();
   assert.equal(connections.connections.length, 1);
@@ -224,5 +237,7 @@ test("OAuth PKCE, MCP tools and rotating refresh", async (t) => {
   );
   const unauth = await f.call("/mcp", "POST", {});
   assert.equal(unauth.status, 401);
-  assert.match(unauth.headers.get("www-authenticate")!, /resource_metadata/);
+  const authenticate = unauth.headers.get("www-authenticate");
+  assert.ok(authenticate);
+  assert.match(authenticate, /resource_metadata/);
 });

@@ -5,6 +5,9 @@ import { fixture } from "./helpers";
 import { MAX_SKILLS, MAX_TEXT_BYTES } from "../worker/import-limits";
 import { createShare } from "../worker/shares";
 
+type UserResponse = { user: { id: string } };
+type Share = { token: string; skills: { name: string; version: number }[] };
+
 const text = (name: string, description = "shared description", body = "shared text") =>
   `---\nname: ${name}\ndescription: ${description}\n---\n${body}`;
 
@@ -12,7 +15,7 @@ test("shared snapshots expose only selected content, survive edits, and can be i
   const f = await fixture(t),
     a = await f.account("private-owner@example.test"),
     b = await f.account("recipient@example.test");
-  const user = ((await (await f.call("/api/me", "GET", undefined, a)).json()) as any).user;
+  const user = ((await (await f.call("/api/me", "GET", undefined, a)).json()) as UserResponse).user;
   const shared = text("alpha", "shared description", "shared text\n## State\nKeep progress");
   await f.call(
     "/api/skills/alpha",
@@ -69,7 +72,7 @@ test("shared snapshots expose only selected content, survive edits, and can be i
     a,
   );
   assert.equal(create.status, 200, await create.clone().text());
-  const { share } = (await create.json()) as any;
+  const { share } = (await create.json()) as { share: Share };
   assert.match(share.token, /^[\w-]{43}$/);
   assert.deepEqual(share.skills, [{ name: "alpha", version: 2 }]);
   const response = await f.call(`/api/shared/${share.token}`);
@@ -100,7 +103,7 @@ test("shared snapshots expose only selected content, survive edits, and can be i
     a,
   );
   assert.deepEqual(await (await f.call(`/api/shared/${share.token}`)).json(), JSON.parse(raw));
-  const preview: any = await (
+  const preview: { items: { status: string }[] } = await (
     await f.call("/api/import/preview", "POST", { skills: [{ content: shared, files: [] }] }, b)
   ).json();
   assert.equal(preview.items[0].status, "new");
@@ -128,7 +131,11 @@ test("shared snapshots expose only selected content, survive edits, and can be i
   assert.equal((await f.call(`/api/shares/${share.token}`, "DELETE", undefined, a)).status, 404);
   assert.deepEqual(await (await f.call("/api/shares", "GET", undefined, a)).json(), { shares: [] });
   assert.equal(
-    ((await (await f.call("/api/skills/alpha", "GET", undefined, b)).json()) as any).skill.content,
+    (
+      (await (await f.call("/api/skills/alpha", "GET", undefined, b)).json()) as {
+        skill: { content: string };
+      }
+    ).skill.content,
     shared,
   );
 });
@@ -191,12 +198,14 @@ test("authorization, stale selection, deletion and validation", async (t) => {
       cookie,
     );
     assert.equal(r.status, 409);
-    assert.deepEqual(((await r.json()) as any).names, ["a"]);
+    assert.deepEqual(((await r.json()) as { names: string[] }).names, ["a"]);
     assert.deepEqual(await (await f.call("/api/shares", "GET", undefined, cookie)).json(), {
       shares: [],
     });
   }
-  const created: any = await (await f.call("/api/shares", "POST", { skills: selection }, a)).json();
+  const created: { share: Share } = await (
+    await f.call("/api/shares", "POST", { skills: selection }, a)
+  ).json();
   const token = created.share.token;
   assert.deepEqual(
     created.share.skills,
@@ -205,7 +214,8 @@ test("authorization, stale selection, deletion and validation", async (t) => {
   assert.deepEqual(await (await f.call("/api/shares", "GET", undefined, b)).json(), { shares: [] });
   assert.equal((await f.call(`/api/shares/${token}`, "DELETE", undefined, b)).status, 404);
   assert.deepEqual(
-    ((await (await f.call("/api/shares", "GET", undefined, a)).json()) as any).shares[0].skills,
+    ((await (await f.call("/api/shares", "GET", undefined, a)).json()) as { shares: Share[] })
+      .shares[0].skills,
     [...selection].sort((x, y) => x.name.localeCompare(y.name)),
   );
   assert.notEqual((await f.call(`/api/shared/${token}`, "POST", {}, a)).status, 200);
@@ -223,7 +233,7 @@ test("authorization, stale selection, deletion and validation", async (t) => {
   for (const name of ["a", "b"])
     await f.call(`/api/skills/${name}`, "PUT", { content: text(name) }, a);
   await f.call("/api/shares", "POST", { skills: [{ name: "a", version: 1 }] }, a);
-  const kept: any = await (
+  const kept: { share: Share } = await (
     await f.call("/api/shares", "POST", { skills: [{ name: "b", version: 1 }] }, a)
   ).json();
   await f.call("/api/skills/a", "DELETE", undefined, a);
@@ -239,8 +249,8 @@ test("active link limit and total UTF-8 bytes", async (t) => {
     assert.equal((await f.call("/api/shares", "POST", { skills }, a)).status, 200);
   const limit = await f.call("/api/shares", "POST", { skills }, a);
   assert.equal(limit.status, 409);
-  assert.equal(((await limit.json()) as any).error, "limit_reached");
-  const user = ((await (await f.call("/api/me", "GET", undefined, a)).json()) as any).user;
+  assert.equal(((await limit.json()) as { error: string }).error, "limit_reached");
+  const user = ((await (await f.call("/api/me", "GET", undefined, a)).json()) as UserResponse).user;
   await f.DB.prepare("DELETE FROM shares WHERE userId=?").bind(user.id).run();
   const big = "é".repeat(32000);
   const many = Array.from(
@@ -264,7 +274,7 @@ test("deletion between preview validation and batch leaves no shared skill", asy
   const f = await fixture(t),
     a = await f.account("race@example.test");
   await f.call("/api/skills/a", "PUT", { content: text("a") }, a);
-  const user = ((await (await f.call("/api/me", "GET", undefined, a)).json()) as any).user;
+  const user = ((await (await f.call("/api/me", "GET", undefined, a)).json()) as UserResponse).user;
   const original = f.env.DB,
     batch = original.batch.bind(original);
   const raced = {
@@ -285,7 +295,9 @@ test("share pages remove third party scripts and prevent indexing", async (t) =>
     html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   // The owner's page shows link addresses: the feedback button must not capture it by itself.
   assert.match(html, /data-project="bagaj"\s+data-screenshot="zone"/);
-  f.env.ASSETS = { fetch: async () => new Response(html) } as any;
+  f.env.ASSETS = { fetch: async () => new Response(html) } as unknown as NonNullable<
+    typeof f.env.ASSETS
+  >;
   const response = await f.call("/s/secret");
   assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow");
   assert.equal(response.headers.get("referrer-policy"), "origin");

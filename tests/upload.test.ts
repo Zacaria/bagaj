@@ -9,6 +9,12 @@ import { zipStream } from "../worker/zip";
 import worker from "../worker/index";
 import { fixture, origin, rpc, token } from "./helpers";
 
+type ToolResult = {
+  structuredContent: { upload: string; next: string };
+  content: { text: string }[];
+  isError: boolean;
+};
+type Skill = { files: { path: string; digest: string }[]; content: string; version: number };
 type Files = Record<string, Uint8Array | string>;
 const text = (body = "x", name = "tool") => `---\nname: ${name}\ndescription: test\n---\n${body}\n`;
 const sha = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
@@ -50,7 +56,7 @@ async function setup(t: Parameters<typeof fixture>[0]) {
           name: "save_skill_files",
           arguments: { name: "tool", version: 1, ...args },
         })
-      ).json()) as any
+      ).json()) as { result: ToolResult }
     ).result;
   const link = async (args: Record<string, unknown> = {}): Promise<string> => {
     const answer = await ask(args);
@@ -60,12 +66,26 @@ async function setup(t: Parameters<typeof fixture>[0]) {
   // As curl does: no cookie, no origin.
   const send = async (path: string, body: Uint8Array) => {
     const r = await f.call(path, "PUT", body, undefined, { origin: "" });
-    return { status: r.status, body: (await r.json()) as any };
+    return {
+      status: r.status,
+      body: (await r.json()) as {
+        message: string;
+        error: string;
+        changed: boolean;
+        version: number;
+        files: unknown;
+        diff: string;
+      },
+    };
   };
   const skill = async () =>
-    ((await (await f.call("/api/skills/tool", "GET", undefined, cookie)).json()) as any).skill;
+    (
+      (await (await f.call("/api/skills/tool", "GET", undefined, cookie)).json()) as {
+        skill: Skill;
+      }
+    ).skill;
   const files = async () =>
-    Object.fromEntries((await skill()).files.map((x: any) => [x.path, x.digest]));
+    Object.fromEntries((await skill()).files.map((x) => [x.path, x.digest]));
   return { ...f, cookie, clientId, ask, link, send, skill, files };
 }
 
@@ -112,11 +132,11 @@ test("an AI saves the text and the files as one version, and an older one brings
     );
     assert.equal(sha(new Uint8Array(await r.arrayBuffer())), sha(wanted), path);
   }
-  const { versions }: any = await (
+  const { versions }: { versions: { version: number; source: string; note: string }[] } = await (
     await f.call("/api/skills/tool/versions", "GET", undefined, f.cookie)
   ).json();
   assert.deepEqual(
-    versions.map((v: any) => [v.version, v.source, v.note]),
+    versions.map((v) => [v.version, v.source, v.note]),
     [
       [2, "mcp", "Prints two"],
       [1, "web", null],
@@ -378,7 +398,8 @@ test("the quota refuses the whole save, without a word about plans", async (t) =
   );
   assert.equal(second.status, 200, second.body.message);
   const usage = async () =>
-    ((await (await f.call("/api/usage", "GET", undefined, f.cookie)).json()) as any).files;
+    ((await (await f.call("/api/usage", "GET", undefined, f.cookie)).json()) as { files: number })
+      .files;
   const used = await usage();
   const full = await f.send(
     await f.link({ version: 3 }),
@@ -419,7 +440,10 @@ test("a folder of 511 small files costs few queries", async (t) => {
   const queries: string[] = [];
   f.env.DB = {
     exec: (sql: string) => f.DB.exec(sql),
-    prepare: (sql: string) => (queries.push(sql), f.DB.prepare(sql)),
+    prepare: (sql: string) => {
+      queries.push(sql);
+      return f.DB.prepare(sql);
+    },
     batch: (statements: D1PreparedStatement[]) => f.DB.batch(statements),
   } as unknown as D1Database;
   const r = await f.send(path, await folder(many));
@@ -453,7 +477,10 @@ test("the tool says that nothing is saved yet, and how to send the folder", asyn
   const row = await f.DB.prepare("SELECT tokenHash FROM skill_uploads").first<{
     tokenHash: string;
   }>();
-  assert.equal(row!.tokenHash, sha(answer.upload.split("/").at(-1)));
+  assert.ok(row);
+  const token = answer.upload.split("/").at(-1);
+  assert.ok(token);
+  assert.equal(row.tokenHash, sha(token));
 });
 
 test("storing a large file does not get slower with each file the account already has", async (t) => {

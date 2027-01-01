@@ -13,18 +13,19 @@ for (const verified of [true, false])
     const owner = await f.DB.prepare("SELECT id FROM user WHERE email=?")
       .bind("a@example.com")
       .first<{ id: string }>();
+    assert.ok(owner);
     await f.DB.prepare("INSERT INTO oauth_clients VALUES(?,?,?,?)")
       .bind("fixture", "Fixture", "[]", 1)
       .run();
     await f.DB.prepare(
       "INSERT INTO oauth_codes(codeHash,userId,clientId,redirectUri,codeChallenge,resource,expiresAt) VALUES(?,?,?,?,?,?,?)",
     )
-      .bind("inert-code", owner!.id, "fixture", "x", "x", "x", 9999999999999)
+      .bind("inert-code", owner.id, "fixture", "x", "x", "x", 9999999999999)
       .run();
     await f.DB.prepare(
       "INSERT INTO oauth_tokens(id,userId,clientId,resource,accessTokenHash,refreshTokenHash,accessExpiresAt,refreshExpiresAt,createdAt) VALUES(?,?,?,?,?,?,?,?,?)",
     )
-      .bind("inert-token", owner!.id, "fixture", "x", "access", "refresh", 1, 1, 1)
+      .bind("inert-token", owner.id, "fixture", "x", "access", "refresh", 1, 1, 1)
       .run();
     const callback = await googleSignIn(t, f, "a@example.com", verified);
     assert.equal(callback.status, 302, await callback.clone().text());

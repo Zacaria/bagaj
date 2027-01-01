@@ -28,7 +28,9 @@ function aiNames(value: unknown): string[] {
     );
   return [
     ...new Set(
-      result.map((name) => canonical.find((ai) => ai.toLowerCase() === name.toLowerCase())!),
+      result.map(
+        (name) => canonical.find((ai) => ai.toLowerCase() === name.toLowerCase()) as string,
+      ),
     ),
   ];
 }

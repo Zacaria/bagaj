@@ -3,6 +3,13 @@ import assert from "node:assert/strict";
 import { fixture } from "./helpers";
 import type { TestContext } from "node:test";
 
+type Usage = {
+  plan: string;
+  billing: { enabled: boolean; cancelAtPeriodEnd: boolean };
+  limits: { skills: number; characters: number; files: number };
+};
+type UserResponse = { user: { id: string } };
+
 async function billingFixture(t: TestContext, env: Record<string, string> = {}) {
   const f = await fixture(t, env);
   f.env.AUTH_ATTEMPT_LIMITER = { limit: async () => ({ success: true }) };
@@ -62,7 +69,8 @@ test("restricted checkout requires a verified matching account", async (t) => {
     globalThis.fetch = original;
   });
   assert.equal(
-    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as any).billing.enabled,
+    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as Usage).billing
+      .enabled,
     false,
   );
   assert.equal((await f.call("/api/billing/checkout", "POST", {}, cookie)).status, 404);
@@ -71,14 +79,16 @@ test("restricted checkout requires a verified matching account", async (t) => {
     .bind("billing@example.test")
     .run();
   assert.equal(
-    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as any).billing.enabled,
+    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as Usage).billing
+      .enabled,
     true,
   );
   assert.equal((await f.call("/api/billing/checkout", "POST", {}, cookie)).status, 200);
   const before = stripeCalls;
   f.env.PLUS_TESTERS = "other@example.test";
   assert.equal(
-    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as any).billing.enabled,
+    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as Usage).billing
+      .enabled,
     false,
   );
   assert.equal((await f.call("/api/billing/checkout", "POST", {}, cookie)).status, 404);
@@ -88,7 +98,8 @@ test("restricted checkout requires a verified matching account", async (t) => {
     .run();
   f.env.PLUS_TESTERS = " , , ";
   assert.equal(
-    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as any).billing.enabled,
+    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as Usage).billing
+      .enabled,
     true,
   );
   assert.equal((await f.call("/api/billing/checkout", "POST", {}, cookie)).status, 200);
@@ -106,9 +117,9 @@ test("Stripe subscription lifecycle, checkout, sync, and withdrawal", async (t) 
     .bind("billing@example.test")
     .run();
   const other = await f.account("other@example.test");
-  const user: any = await (await f.call("/api/me", "GET", undefined, cookie)).json();
+  const user: UserResponse = await (await f.call("/api/me", "GET", undefined, cookie)).json();
   const now = Math.floor(Date.now() / 1000);
-  let sub: any = {
+  let sub = {
     id: "sub_synthetic",
     customer: "cus_synthetic",
     status: "active",
@@ -163,7 +174,8 @@ test("Stripe subscription lifecycle, checkout, sync, and withdrawal", async (t) 
   });
   const checkout = await f.call("/api/billing/checkout", "POST", {}, cookie);
   assert.deepEqual(await checkout.json(), { url: "https://checkout.stripe.test/session" });
-  const sessionCall = calls.find((c) => c.path === "/v1/checkout/sessions")!;
+  const sessionCall = calls.find((c) => c.path === "/v1/checkout/sessions");
+  assert.ok(sessionCall);
   assert.equal(sessionCall.params.get("line_items[0][price]"), "price_synthetic");
   assert.equal(sessionCall.params.get("subscription_data[metadata][userId]"), user.user.id);
   assert.ok(sessionCall.key);
@@ -229,7 +241,7 @@ test("Stripe subscription lifecycle, checkout, sync, and withdrawal", async (t) 
     ).status,
     200,
   );
-  let usage: any = await (await f.call("/api/usage", "GET", undefined, cookie)).json();
+  let usage: Usage = await (await f.call("/api/usage", "GET", undefined, cookie)).json();
   assert.equal(usage.plan, "plus");
   assert.deepEqual(usage.limits, {
     skills: 100,
@@ -266,7 +278,7 @@ test("Stripe subscription lifecycle, checkout, sync, and withdrawal", async (t) 
   await event("customer.subscription.deleted", { ...sub, status: "canceled" }, now + 3);
   const skills = await f.call("/api/skills", "GET", undefined, cookie);
   assert.equal(skills.status, 200);
-  assert.equal(((await skills.json()) as any).skills.length, 26);
+  assert.equal(((await skills.json()) as { skills: unknown[] }).skills.length, 26);
   assert.equal(
     (
       await f.call(
@@ -295,7 +307,9 @@ test("Stripe subscription lifecycle, checkout, sync, and withdrawal", async (t) 
     (await f.call("/api/billing/sync", "POST", { sessionId: "cs_synthetic" }, cookie)).status,
     200,
   );
-  const withdrawn: any = await (await f.call("/api/billing/withdraw", "POST", {}, cookie)).json();
+  const withdrawn: { refunded: number; withdrawnAt: number } = await (
+    await f.call("/api/billing/withdraw", "POST", {}, cookie)
+  ).json();
   assert.equal(withdrawn.refunded, 400);
   assert.ok(withdrawn.withdrawnAt);
   const refunds = calls.filter((c) => c.path === "/v1/refunds" && c.method === "POST");
@@ -306,7 +320,7 @@ test("Stripe subscription lifecycle, checkout, sync, and withdrawal", async (t) 
     (
       await f.DB.prepare("SELECT withdrawnAt FROM subscriptions WHERE userId=?")
         .bind(user.user.id)
-        .first<any>()
+        .first<{ withdrawnAt: number }>()
     )?.withdrawnAt,
     withdrawn.withdrawnAt,
   );
@@ -314,12 +328,12 @@ test("Stripe subscription lifecycle, checkout, sync, and withdrawal", async (t) 
   sub = { ...sub, status: "active" };
   await f.call("/api/billing/sync", "POST", { sessionId: "cs_synthetic" }, cookie);
   assert.equal(
-    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as any).plan,
+    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as Usage).plan,
     "free",
   );
   assert.equal(calls.find((c) => c.method === "DELETE")?.path, "/v1/subscriptions/sub_synthetic");
   assert.equal(
-    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as any).plan,
+    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as Usage).plan,
     "free",
   );
   assert.equal((await f.call("/api/billing/withdraw", "POST", {}, cookie)).status, 409);
@@ -328,7 +342,8 @@ test("Stripe subscription lifecycle, checkout, sync, and withdrawal", async (t) 
     .bind("billing@example.test")
     .run();
   assert.equal((await f.call("/api/billing/checkout", "POST", {}, cookie)).status, 200);
-  const nextCheckout = calls.filter((c) => c.path === "/v1/checkout/sessions").at(-1)!;
+  const nextCheckout = calls.filter((c) => c.path === "/v1/checkout/sessions").at(-1);
+  assert.ok(nextCheckout);
   assert.equal(nextCheckout.params.get("customer"), "cus_synthetic");
   assert.equal(
     nextCheckout.params.get("subscription_data[metadata][previousSubscriptionId]"),
@@ -342,7 +357,7 @@ test("Stripe subscription lifecycle, checkout, sync, and withdrawal", async (t) 
   const deletes = calls.filter((c) => c.method === "DELETE").length;
   const retried = await f.call("/api/billing/withdraw", "POST", {}, cookie);
   assert.equal(retried.status, 200);
-  assert.equal(((await retried.json()) as any).refunded, 400);
+  assert.equal(((await retried.json()) as { refunded: number }).refunded, 400);
   assert.equal(calls.filter((c) => c.path === "/v1/refunds" && c.method === "POST").length, 1);
   assert.equal(calls.filter((c) => c.method === "DELETE").length, deletes + 1);
   await f.DB.prepare(
@@ -352,7 +367,7 @@ test("Stripe subscription lifecycle, checkout, sync, and withdrawal", async (t) 
     .run();
   const closed = await f.call("/api/billing/withdraw", "POST", {}, cookie);
   assert.equal(closed.status, 409);
-  assert.equal(((await closed.json()) as any).error, "withdrawal_closed");
+  assert.equal(((await closed.json()) as { error: string }).error, "withdrawal_closed");
 });
 
 test("subscription identity ordering rejects stale events and delayed sync", async (t) => {
@@ -362,7 +377,7 @@ test("subscription identity ordering rejects stale events and delayed sync", asy
     STRIPE_WEBHOOK_SECRET: "whsec_order",
   });
   const cookie = await f.account("ordering@example.test");
-  const user: any = await (await f.call("/api/me", "GET", undefined, cookie)).json();
+  const user: UserResponse = await (await f.call("/api/me", "GET", undefined, cookie)).json();
   const now = Math.floor(Date.now() / 1000);
   const old = {
     id: "sub_old",
@@ -395,7 +410,8 @@ test("subscription identity ordering rejects stale events and delayed sync", asy
     if (url.pathname.startsWith("/v1/subscriptions/")) return Response.json({ status: "canceled" });
     if (delay) {
       const snapshot = response;
-      arrived!();
+      assert.ok(arrived);
+      arrived();
       await wait;
       return Response.json({
         client_reference_id: user.user.id,
@@ -433,13 +449,14 @@ test("subscription identity ordering rejects stale events and delayed sync", asy
   const delayed = f.call("/api/billing/sync", "POST", { sessionId: "cs_old" }, cookie);
   await started;
   assert.equal((await event(fresh, now - 5)).status, 200);
-  release!();
+  assert.ok(release);
+  release();
   await delayed;
   assert.equal(
     (
       await f.DB.prepare("SELECT subscriptionId FROM subscriptions WHERE userId=?")
         .bind(user.user.id)
-        .first<any>()
+        .first<{ subscriptionId: string }>()
     )?.subscriptionId,
     "sub_new",
   );
@@ -450,12 +467,12 @@ test("subscription identity ordering rejects stale events and delayed sync", asy
     (
       await f.DB.prepare("SELECT subscriptionId FROM subscriptions WHERE userId=?")
         .bind(user.user.id)
-        .first<any>()
+        .first<{ subscriptionId: string }>()
     )?.subscriptionId,
     "sub_new",
   );
   assert.equal(
-    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as any).plan,
+    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as Usage).plan,
     "plus",
   );
   await event({ ...fresh, status: "canceled" }, now + 1);
@@ -469,7 +486,7 @@ test("subscription identity ordering rejects stale events and delayed sync", asy
     (
       await f.DB.prepare("SELECT subscriptionId FROM subscriptions WHERE userId=?")
         .bind(user.user.id)
-        .first<any>()
+        .first<{ subscriptionId: string }>()
     )?.subscriptionId,
     "sub_next",
   );
@@ -478,7 +495,7 @@ test("subscription identity ordering rejects stale events and delayed sync", asy
     (
       await f.DB.prepare("SELECT subscriptionId FROM subscriptions WHERE userId=?")
         .bind(user.user.id)
-        .first<any>()
+        .first<{ subscriptionId: string }>()
     )?.subscriptionId,
     "sub_next",
   );
@@ -523,7 +540,8 @@ test("price creation, origin enforcement, and sanitized Stripe errors", async (t
   );
   assert.equal(calls.length, 0);
   assert.equal((await f.call("/api/billing/checkout", "POST", {}, cookie)).status, 200);
-  const price = calls.find((c) => c.path === "/v1/prices" && c.method === "POST")!;
+  const price = calls.find((c) => c.path === "/v1/prices" && c.method === "POST");
+  assert.ok(price);
   assert.deepEqual(Object.fromEntries(price.params), {
     unit_amount: "400",
     currency: "eur",
@@ -557,7 +575,7 @@ test("delayed sync cannot overwrite newer state of the same subscription", async
     STRIPE_WEBHOOK_SECRET: "whsec_same",
   });
   const cookie = await f.account("same@example.test");
-  const user: any = await (await f.call("/api/me", "GET", undefined, cookie)).json();
+  const user: UserResponse = await (await f.call("/api/me", "GET", undefined, cookie)).json();
   const now = Math.floor(Date.now() / 1000);
   const sub = {
     id: "sub_same",
@@ -610,10 +628,10 @@ test("shared Stripe account: foreign events are ignored and a duplicate subscrip
     STRIPE_WEBHOOK_SECRET: "whsec_dup",
   });
   const cookie = await f.account("dup@example.test");
-  const user: any = await (await f.call("/api/me", "GET", undefined, cookie)).json();
+  const user: UserResponse = await (await f.call("/api/me", "GET", undefined, cookie)).json();
   const now = Math.floor(Date.now() / 1000);
   const plus = { data: [{ price: { id: "price_plus", lookup_key: "bagaj_plus_monthly_eur" } }] };
-  const mk = (id: string, customer: string, start: number, userId = user.user.id): any => ({
+  const mk = (id: string, customer: string, start: number, userId = user.user.id) => ({
     id,
     customer,
     status: "active",
@@ -623,7 +641,7 @@ test("shared Stripe account: foreign events are ignored and a duplicate subscrip
     metadata: { userId },
     items: plus,
   });
-  const stripeSubs: Record<string, any> = {
+  const stripeSubs: Record<string, ReturnType<typeof mk>> = {
     sub_A: mk("sub_A", "cus_A", now),
     sub_B: mk("sub_B", "cus_B", now + 5),
   };
@@ -669,9 +687,14 @@ test("shared Stripe account: foreign events are ignored and a duplicate subscrip
     );
   }
   const rows = async () =>
-    (await f.DB.prepare("SELECT subscriptionId,status FROM subscriptions").all<any>()).results;
+    (
+      await f.DB.prepare("SELECT subscriptionId,status FROM subscriptions").all<{
+        subscriptionId: string;
+        status: string;
+      }>()
+    ).results;
   const plan = async () =>
-    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as any).plan;
+    ((await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as Usage).plan;
 
   // Another product on the shared account: unknown user, or a Bagaj user id on a foreign price.
   const foreignUser = mk("sub_X", "cus_X", now, "calmly_user_123");

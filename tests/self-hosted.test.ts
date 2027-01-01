@@ -24,7 +24,7 @@ test("self-hosted sign-ups close after the first account", async (t) => {
     name: "Second",
   });
   assert.equal(second.status, 403);
-  assert.equal(((await second.json()) as any).code, "signups_closed");
+  assert.equal(((await second.json()) as { code: string }).code, "signups_closed");
   assert.equal((await f.DB.prepare("SELECT id FROM user").all()).results.length, 1);
   assert.equal(
     (
@@ -42,7 +42,9 @@ test("Google respects closed self-hosted sign-ups but links the owner", async (t
   await f.account("owner@example.test");
   const refused = await googleSignIn(t, f, "other@example.test", true, "/?from=test");
   assert.equal(refused.status, 302);
-  assert.match(refused.headers.get("location")!, /error=signups_closed/);
+  const location = refused.headers.get("location");
+  assert.ok(location);
+  assert.match(location, /error=signups_closed/);
   assert.equal((await f.DB.prepare("SELECT id FROM user").all()).results.length, 1);
   const refusedCookie = refused.headers
     .getSetCookie()
@@ -85,13 +87,14 @@ test("password SQL changes credentials, invalidates sessions and handles quoted 
   const owner = await f.DB.prepare("SELECT id FROM user WHERE email=?")
     .bind(email)
     .first<{ id: string }>();
+  assert.ok(owner);
   await f.DB.prepare("INSERT INTO oauth_clients VALUES(?,?,?,?)")
     .bind("fixture", "Fixture", "[]", 1)
     .run();
   await f.DB.prepare(
     "INSERT INTO oauth_tokens(id,userId,clientId,resource,accessTokenHash,refreshTokenHash,accessExpiresAt,refreshExpiresAt,createdAt) VALUES(?,?,?,?,?,?,?,?,?)",
   )
-    .bind("token", owner!.id, "fixture", "x", "access", "refresh", 1, 1, 1)
+    .bind("token", owner.id, "fixture", "x", "access", "refresh", 1, 1, 1)
     .run();
   const sql = await passwordSql(email.toUpperCase(), "New-password-123");
   const [insert, remove] = sql.split("\n");
@@ -148,7 +151,8 @@ test("self-hosted accounts can save 26 skills", async (t) => {
     );
     assert.equal(response.status, 200, await response.clone().text());
   }
-  const usage: any = await (await f.call("/api/usage", "GET", undefined, cookie)).json();
+  const usage: { plan: string; limits: unknown; skills: number; billing: { enabled: boolean } } =
+    await (await f.call("/api/usage", "GET", undefined, cookie)).json();
   assert.equal(usage.plan, "unlimited");
   assert.deepEqual(usage.limits, { skills: null, characters: null, files: null });
   assert.equal(usage.skills, 26);
@@ -163,11 +167,12 @@ test("self-hosted mode disables billing even when Stripe is configured", async (
   });
   const cookie = await f.account("billing-self-hosted@example.test");
   assert.deepEqual(await (await f.call("/api/plus")).json(), { available: false });
-  const usage: any = await (await f.call("/api/usage", "GET", undefined, cookie)).json();
+  const usage: { plan: string; limits: unknown; skills: number; billing: { enabled: boolean } } =
+    await (await f.call("/api/usage", "GET", undefined, cookie)).json();
   assert.equal(usage.billing.enabled, false);
   const checkout = await f.call("/api/billing/checkout", "POST", {}, cookie);
   assert.equal(checkout.status, 404);
-  assert.equal(((await checkout.json()) as any).error, "plus_unavailable");
+  assert.equal(((await checkout.json()) as { error: string }).error, "plus_unavailable");
   assert.equal((await f.call("/api/stripe/webhook", "POST", {})).status, 404);
 });
 

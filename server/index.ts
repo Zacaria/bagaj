@@ -18,7 +18,7 @@ import { migrate, openDatabase } from "./database";
 let origin: string;
 try {
   if (!/^https?:\/\/[^/?#@]+\/?$/i.test(process.env.APP_ORIGIN ?? "")) throw new Error();
-  origin = new URL(process.env.APP_ORIGIN!).origin;
+  origin = new URL(process.env.APP_ORIGIN as string).origin;
 } catch {
   console.error(
     "Set APP_ORIGIN to the address people open, for example https://bagaj.example.com, without a path.",
@@ -99,7 +99,7 @@ const env = {
       } catch {
         pathname = "/";
       }
-      const file = files.get(pathname) || files.get("/index.html")!;
+      const file = files.get(pathname) || (files.get("/index.html") as string);
       return new Response(request.method === "HEAD" ? null : readFileSync(file), {
         headers: {
           "content-type": types[extname(file)] || "application/octet-stream",

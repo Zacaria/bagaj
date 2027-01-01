@@ -11,7 +11,9 @@ test("OpenAI Apps challenge is exact and only exposed when configured", async (t
   f.env.OPENAI_APPS_CHALLENGE = "synthetic-challenge-value";
   const response = await f.call(path);
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("content-type")!, /^text\/plain/);
+  const contentType = response.headers.get("content-type");
+  assert.ok(contentType);
+  assert.match(contentType, /^text\/plain/);
   assert.equal(await response.text(), "synthetic-challenge-value");
   const head = await f.call(path, "HEAD");
   assert.equal(head.status, 200);

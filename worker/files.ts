@@ -104,7 +104,7 @@ export async function saveFiles(
       groups.push([]);
       room = MAX_FILE;
     }
-    groups.at(-1)!.push(file);
+    (groups.at(-1) as (typeof groups)[number]).push(file);
     room -= file[1].length;
   }
   for (const group of groups) if (!(await saveGroup(group))) return refuse();
@@ -126,7 +126,11 @@ export async function saveFiles(
           parts.push([]);
           left = PART;
         }
-        parts.at(-1)!.push({ digest, part, data: Buffer.from(data).toString("base64") });
+        (parts.at(-1) as (typeof parts)[number]).push({
+          digest,
+          part,
+          data: Buffer.from(data).toString("base64"),
+        });
         left -= data.length;
       }
     const statements = [
@@ -165,8 +169,8 @@ export async function saveFiles(
       409,
       "limit_reached",
       source === "mcp"
-        ? `Nothing was saved. Your limit is ${mb(limit)} MB of files. You use ${mb(used!.size)} MB, and this folder does not fit in what is left. Files of earlier versions count. Take a file out of the folder or delete a skill.`
-        : `Nothing was imported. Your ${plan} plan holds ${mb(limit)} MB of files. You use ${mb(used!.size)} MB, and this import does not fit in what is left. Files of earlier versions count. Leave a skill out or delete one.${plan === "free" ? ` Or upgrade to Plus in Settings: ${SETTINGS_PLAN_URL}` : ""}`,
+        ? `Nothing was saved. Your limit is ${mb(limit)} MB of files. You use ${mb((used as { size: number }).size)} MB, and this folder does not fit in what is left. Files of earlier versions count. Take a file out of the folder or delete a skill.`
+        : `Nothing was imported. Your ${plan} plan holds ${mb(limit)} MB of files. You use ${mb((used as { size: number }).size)} MB, and this import does not fit in what is left. Files of earlier versions count. Leave a skill out or delete one.${plan === "free" ? ` Or upgrade to Plus in Settings: ${SETTINGS_PLAN_URL}` : ""}`,
     );
   }
 }

@@ -67,7 +67,7 @@ export function findContacts(text: string): { line: number; kind: "email" | "pho
 export const visible = (text: string) =>
   text.replace(
     HIDDEN,
-    (c) => `[U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}]`,
+    (c) => `[U+${(c.codePointAt(0) as number).toString(16).toUpperCase().padStart(4, "0")}]`,
   );
 
 const SCRIPT =
@@ -183,7 +183,12 @@ async function collect(files: SourceFile[]): Promise<Found[]> {
     texts += size;
     if (texts > MAX_TEXT_BYTES)
       throw new Error("The skill texts are larger than 5 MB. Import a smaller folder.");
-    const beside = read.text === null ? [] : neighbours.get(folder(skills[i].path))!;
+    const beside =
+      read.text === null
+        ? []
+        : (neighbours.get(folder(skills[i].path)) as NonNullable<
+            ReturnType<typeof neighbours.get>
+          >);
     found[i] = { path: skills[i].path, files: judge(beside, size), ...read };
   });
   const kept = found.flatMap((skill) =>

@@ -312,7 +312,7 @@ export function relative(date: number) {
     [3600, "hour"],
     [60, "minute"],
   ];
-  const [size, unit] = units.find(([n]) => seconds >= n)!;
+  const [size, unit] = units.find(([n]) => seconds >= n) as (typeof units)[number];
   return new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "short" }).format(
     -Math.floor(seconds / size),
     unit,

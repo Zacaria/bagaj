@@ -105,7 +105,7 @@ export async function token(
 ) {
   const redirect_uri = "https://client.example/callback",
     verifier = "x".repeat(43);
-  const client: any = await (
+  const client: { client_id: string } = await (
     await f.call("/oauth/register", "POST", {
       client_name: clientName,
       redirect_uris: [redirect_uri],
@@ -120,7 +120,9 @@ export async function token(
     state: "test",
     resource: origin + "/mcp",
   };
-  const { user }: any = await (await f.call("/api/me", "GET", undefined, cookie)).json();
+  const { user }: { user: { id: string } } = await (
+    await f.call("/api/me", "GET", undefined, cookie)
+  ).json();
   const approval = await f.call(
     "/api/oauth/approve",
     "POST",
@@ -128,7 +130,7 @@ export async function token(
     cookie,
   );
   assert.equal(approval.status, 200, await approval.clone().text());
-  const { redirect }: any = await approval.json();
+  const { redirect }: { redirect: string } = await approval.json();
   const response = await f.call("/oauth/token", "POST", {
     grant_type: "authorization_code",
     client_id: client.client_id,
@@ -137,7 +139,10 @@ export async function token(
     code_verifier: verifier,
   });
   assert.equal(response.status, 200, await response.clone().text());
-  return { clientId: client.client_id, ...((await response.json()) as any) };
+  return {
+    clientId: client.client_id,
+    ...((await response.json()) as { access_token: string; refresh_token: string }),
+  };
 }
 
 export function rpc(
@@ -180,7 +185,7 @@ export function rpc(
 }
 
 export async function googleSignIn(
-  t: TestContext,
+  _t: TestContext,
   f: Awaited<ReturnType<typeof fixture>>,
   email: string,
   verified = true,

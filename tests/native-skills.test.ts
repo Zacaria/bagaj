@@ -4,6 +4,40 @@ import { createHash } from "node:crypto";
 import { fixture, rpc, token } from "./helpers";
 import { instructions } from "../worker/instructions";
 
+type Skill = {
+  name: string;
+  uri: string;
+  frontmatter: { name: string; description: string };
+  resources: { digest: string; size: number }[];
+  content: string;
+};
+type RpcResult = {
+  skills: Skill[];
+  tools: {
+    name: string;
+    inputSchema: {
+      properties: { project: { type: string; description: string } };
+      required?: string[];
+    };
+  }[];
+  structuredContent: {
+    skills: Skill[];
+    notOffered: string[];
+    skill: Skill;
+    context: { ais: string[] };
+  };
+  isError: boolean;
+  contents: { text: string; mimeType: string }[];
+  skill: Skill;
+  cacheScope: string;
+  resultType: string;
+  ttlMs: number;
+  instructions: string;
+  capabilities: { extensions: Record<string, unknown>; resources: unknown };
+  supportedVersions: string[];
+};
+type RpcBody = { result: RpcResult; error: { code: number } };
+
 test("context filters both catalogs without blocking explicit reads", async (t) => {
   const f = await fixture(t),
     cookie = await f.account("context@example.test"),
@@ -39,20 +73,20 @@ test("context filters both catalogs without blocking explicit reads", async (t) 
   );
   const call = async (method: string, params: Record<string, unknown> = {}) => {
     const response = await rpc(f, auth.access_token, method, params);
-    const body: any = await response.json();
+    const body: RpcBody = await response.json();
     assert.ok(!body.error, JSON.stringify(body));
     return body.result;
   };
-  const names = async () => (await call("skills/list")).skills.map((s: any) => s.frontmatter.name);
+  const names = async () => (await call("skills/list")).skills.map((s) => s.frontmatter.name);
   assert.ok(!(await names()).includes("project"));
   assert.ok((await names()).includes("global"));
   const tools = await call("tools/call", { name: "list_skills", arguments: {} });
-  assert.ok(!tools.structuredContent.skills.some((s: any) => s.name === "project"));
+  assert.ok(!tools.structuredContent.skills.some((s) => s.name === "project"));
   assert.deepEqual(tools.structuredContent.notOffered, ["project"]);
   assert.ok(!JSON.stringify(tools.structuredContent.notOffered).includes("Example"));
-  const schema = (await call("tools/list")).tools.find(
-    (tool: any) => tool.name === "list_skills",
-  ).inputSchema;
+  const listTool = (await call("tools/list")).tools.find((tool) => tool.name === "list_skills");
+  assert.ok(listTool);
+  const schema = listTool.inputSchema;
   assert.equal(schema.properties.project.type, "string");
   assert.equal(
     schema.properties.project.description,
@@ -62,7 +96,7 @@ test("context filters both catalogs without blocking explicit reads", async (t) 
   for (const project of ["", "   ", null, "x".repeat(101)]) {
     const list = await call("tools/call", { name: "list_skills", arguments: { project } });
     assert.ok(!list.isError, JSON.stringify(list));
-    assert.ok(list.structuredContent.skills.some((s: any) => s.name === "global"));
+    assert.ok(list.structuredContent.skills.some((s) => s.name === "global"));
     assert.deepEqual(list.structuredContent.notOffered, ["project"]);
   }
   const explicit = await call("tools/call", { name: "get_skill", arguments: { name: "project" } });
@@ -72,8 +106,8 @@ test("context filters both catalogs without blocking explicit reads", async (t) 
       name: "list_skills",
       arguments: project ? { project } : {},
     });
-    const data: any = await response.json();
-    return data.result.structuredContent.skills.map((s: any) => s.name);
+    const data: RpcBody = await response.json();
+    return data.result.structuredContent.skills.map((s) => s.name);
   };
   assert.ok((await projectList("atlas")).includes("project"));
   assert.ok((await projectList("Zacaria/ATLAS")).includes("project"));
@@ -138,14 +172,14 @@ test("context filters both catalogs without blocking explicit reads", async (t) 
     },
   );
   assert.equal(legacy.status, 200, await legacy.clone().text());
-  const legacyBody: any = await legacy.json();
-  assert.ok(!legacyBody.result.structuredContent.skills.some((s: any) => s.name === "project"));
+  const legacyBody: RpcBody = await legacy.json();
+  assert.ok(!legacyBody.result.structuredContent.skills.some((s) => s.name === "project"));
   assert.ok(!(await names()).includes("project"));
   const direct = await call("resources/read", { uri: "skill://project/SKILL.md" });
   assert.match(direct.contents[0].text, /Body/);
   const otherCookie = await f.account("other-context@example.test");
   const otherAuth = await token(f, otherCookie);
-  const otherList: any = await (
+  const otherList: RpcBody = await (
     await rpc(f, otherAuth.access_token, "tools/call", { name: "list_skills", arguments: {} })
   ).json();
   assert.ok(!Object.hasOwn(otherList.result.structuredContent, "notOffered"));
@@ -166,7 +200,7 @@ test("context filters both catalogs without blocking explicit reads", async (t) 
       undefined,
       { authorization: `Bearer ${access}`, accept: "application/json, text/event-stream" },
     );
-    const body: any = await response.json();
+    const body: RpcBody = await response.json();
     return body.result.instructions as string;
   };
   const projectInstructions = await initialize(auth.access_token);
@@ -200,7 +234,7 @@ test("native skills discovery", async (t) => {
     auth = await token(f, cookie);
   const r = await rpc(f, auth.access_token, "server/discover");
   assert.equal(r.status, 200, await r.clone().text());
-  const data: any = await r.json();
+  const data: RpcBody = await r.json();
   assert.ok(data.result.capabilities.extensions["io.modelcontextprotocol/skills"]);
   assert.ok(data.result.capabilities.resources);
   assert.ok(data.result.supportedVersions.includes("2026-07-28"));
@@ -227,19 +261,22 @@ test("native skills stay private, stable, and revocable", async (t) => {
   const result = async (access: string, method: string, params: Record<string, unknown> = {}) => {
     const response = await rpc(f, access, method, params);
     assert.equal(response.status, 200, await response.clone().text());
-    const data: any = await response.json();
+    const data: RpcBody = await response.json();
     assert.ok(!data.error, JSON.stringify(data));
     return data.result;
   };
   const uri = (name: string) => `skill://${name}/SKILL.md`;
-  const usage = async () =>
-    (await f.DB.prepare("SELECT COALESCE(SUM(calls),0) AS calls FROM mcp_usage_days").first<{
-      calls: number;
-    }>())!.calls;
+  const usage = async () => {
+    const row = await f.DB.prepare(
+      "SELECT COALESCE(SUM(calls),0) AS calls FROM mcp_usage_days",
+    ).first<{ calls: number }>();
+    assert.ok(row);
+    return row.calls;
+  };
   assert.equal(await usage(), 0);
   const list = await result(a.access_token, "skills/list");
   assert.equal(list.skills[0].frontmatter.name, "skill-upkeep");
-  assert.deepEqual(list.skills.map((s: any) => s.frontmatter.name).sort(), [
+  assert.deepEqual(list.skills.map((s) => s.frontmatter.name).sort(), [
     "shared",
     "skill-upkeep",
     "stateful",
@@ -289,7 +326,7 @@ test("native skills stay private, stable, and revocable", async (t) => {
   assert.match(served, /description: "Use when: writing \$& \$1"/);
   assert.deepEqual(
     get.skill,
-    list.skills.find((s: any) => s.uri === uri("shared")),
+    list.skills.find((s) => s.uri === uri("shared")),
   );
   assert.deepEqual(get.skill.frontmatter, {
     name: "shared",
@@ -305,12 +342,12 @@ test("native skills stay private, stable, and revocable", async (t) => {
   assert.match(bobRead.contents[0].text, /Bob body/);
   for (const name of ["bob-only", "anthropic-skills"])
     for (const method of ["skills/get", "resources/read"]) {
-      const data: any = await (await rpc(f, a.access_token, method, { uri: uri(name) })).json();
+      const data: RpcBody = await (await rpc(f, a.access_token, method, { uri: uri(name) })).json();
       assert.equal(data.error.code, -32602, JSON.stringify(data));
     }
   for (const invalid of ["skill://shared/SKILL.md?x=1", "skill://shared/other.md"]) {
     for (const method of ["skills/get", "resources/read"]) {
-      const data: any = await (await rpc(f, a.access_token, method, { uri: invalid })).json();
+      const data: RpcBody = await (await rpc(f, a.access_token, method, { uri: invalid })).json();
       assert.equal(data.error?.code, -32602, JSON.stringify(data));
     }
   }
@@ -328,17 +365,23 @@ test("native skills stay private, stable, and revocable", async (t) => {
   assert.equal(after.skill.resources[0].digest, before.skill.resources[0].digest);
   const readAfter = await result(a.access_token, "resources/read", { uri: uri("stateful") });
   assert.doesNotMatch(readAfter.contents[0].text, /private progress/);
-  const stored: any = await (await f.call("/api/skills/stateful", "GET", undefined, alice)).json();
+  const stored: { skill: { content: string } } = await (
+    await f.call("/api/skills/stateful", "GET", undefined, alice)
+  ).json();
   assert.equal(stored.skill.content, stateText);
   const toolResult = await result(a.access_token, "tools/call", {
     name: "list_skills",
     arguments: {},
   });
-  assert.ok(toolResult.structuredContent.skills.some((s: any) => s.name === "anthropic-skills"));
-  assert.ok(!toolResult.structuredContent.skills.some((s: any) => s.name === "skill-upkeep"));
-  const apiSkills: any = await (await f.call("/api/skills", "GET", undefined, alice)).json();
-  assert.ok(!apiSkills.skills.some((s: any) => s.name === "skill-upkeep"));
-  const apiUsage: any = await (await f.call("/api/usage", "GET", undefined, alice)).json();
+  assert.ok(toolResult.structuredContent.skills.some((s) => s.name === "anthropic-skills"));
+  assert.ok(!toolResult.structuredContent.skills.some((s) => s.name === "skill-upkeep"));
+  const apiSkills: { skills: Skill[] } = await (
+    await f.call("/api/skills", "GET", undefined, alice)
+  ).json();
+  assert.ok(!apiSkills.skills.some((s) => s.name === "skill-upkeep"));
+  const apiUsage: { skills: number } = await (
+    await f.call("/api/usage", "GET", undefined, alice)
+  ).json();
   assert.equal(apiUsage.skills, 3);
   const listen = await rpc(f, a.access_token, "subscriptions/listen", {
     notifications: { toolsListChanged: true, resourcesListChanged: true },
@@ -367,7 +410,9 @@ test("native skills stay private, stable, and revocable", async (t) => {
     undefined,
     { authorization: `Bearer ${a.access_token}`, accept: "application/json, text/event-stream" },
   );
-  assert.match(legacy.headers.get("content-type")!, /application\/json/);
+  const contentType = legacy.headers.get("content-type");
+  assert.ok(contentType);
+  assert.match(contentType, /application\/json/);
   assert.equal(legacy.status, 200);
   assert.equal(
     (await f.call("/oauth/revoke", "POST", { token: a.access_token, client_id: a.clientId }))

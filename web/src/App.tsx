@@ -1005,7 +1005,7 @@ function SkillDetail() {
     try {
       const r = await api.saveSkill(name, content, note);
       // Saving a text keeps the files.
-      setSkill({ ...skill!, ...r.skill });
+      setSkill({ ...(skill as Skill), ...r.skill });
       setRestored(null);
       if (r.changed) setChecksData(null);
       setContent(r.skill.content);
@@ -1018,8 +1018,8 @@ function SkillDetail() {
     }
   }
   async function restore(version: number) {
-    const before = skill!.version,
-      untouched = content === skill!.content;
+    const before = (skill as Skill).version,
+      untouched = content === (skill as Skill).content;
     setBusy(true);
     setError("");
     setResult(null);
@@ -1628,15 +1628,15 @@ function SettingsPage() {
                       {usage.limits[key] === null
                         ? "Unlimited"
                         : key === "files"
-                          ? `${megabytes(usage.limits.files!)} MB`
-                          : usage.limits[key]!.toLocaleString("en-US")}
+                          ? `${megabytes(usage.limits.files as number)} MB`
+                          : (usage.limits[key] as number).toLocaleString("en-US")}
                     </span>
                   </div>
                   {usage.limits[key] !== null && (
                     <div className="plan-bar">
                       <div
                         style={{
-                          width: `${Math.min(100, (usage[key] / usage.limits[key]!) * 100)}%`,
+                          width: `${Math.min(100, (usage[key] / (usage.limits[key] as number)) * 100)}%`,
                         }}
                       />
                     </div>

@@ -53,8 +53,8 @@ const PULSE = [0.6, 4.2];
 const TYPE = [1.8, 5.4];
 
 export function startHero(scene: HTMLElement): () => void {
-  const canvas = scene.querySelector("canvas")!;
-  const source = scene.querySelector<HTMLElement>("[data-source]")!;
+  const canvas = scene.querySelector("canvas") as HTMLCanvasElement;
+  const source = scene.querySelector<HTMLElement>("[data-source]") as HTMLElement;
   const cards = Array.from(scene.querySelectorAll<HTMLElement>("[data-card]"));
   const results = Array.from(scene.querySelectorAll<HTMLElement>("[data-result]"));
   const stacked = window.matchMedia("(max-width: 899px)");
@@ -65,7 +65,7 @@ export function startHero(scene: HTMLElement): () => void {
   });
   if (!gl) return () => {};
   const shader = (type: number, code: string) => {
-    const s = gl.createShader(type)!;
+    const s = gl.createShader(type) as WebGLShader;
     gl.shaderSource(s, code);
     gl.compileShader(s);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
@@ -81,7 +81,7 @@ export function startHero(scene: HTMLElement): () => void {
   try {
     vs = shader(gl.VERTEX_SHADER, vertex);
     fs = shader(gl.FRAGMENT_SHADER, fragment);
-    program = gl.createProgram()!;
+    program = gl.createProgram() as WebGLProgram;
     gl.attachShader(program, vs);
     gl.attachShader(program, fs);
     gl.linkProgram(program);
@@ -153,7 +153,7 @@ export function startHero(scene: HTMLElement): () => void {
     );
   };
   const type = (result: HTMLElement, count: number) => {
-    const text = result.dataset.result!;
+    const text = result.dataset.result as string;
     const [typed, rest] = result.children;
     typed.textContent = text.slice(0, count);
     rest.textContent = text.slice(count);

@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: rules are grouped by component; a later, less specific selector never overrides an earlier more specific one, so order does not change the rendering */
 .lp {
   overflow: clip;
 }
@@ -61,6 +62,7 @@
   gap: 30px;
   border: 0;
   background: var(--paper);
+  /* biome-ignore lint/complexity/noImportantStyles: overrides the more specific .lp a color */
   color: var(--ink) !important;
   padding: 14px 20px;
   font-size: 0.8rem;
@@ -449,6 +451,7 @@
 }
 .lp .price-card .lp-button:disabled {
   background: transparent;
+  /* biome-ignore lint/complexity/noImportantStyles: overrides important base button color for disabled pricing */
   color: var(--paper-dim) !important;
   border: 1px dashed var(--line-strong);
   cursor: default;
@@ -500,11 +503,13 @@
 }
 .lp .account-band .lp-button {
   background: var(--ink);
+  /* biome-ignore lint/complexity/noImportantStyles: overrides important base button color on the account band */
   color: var(--paper) !important;
   padding: 18px 22px;
 }
 .lp .account-band .lp-button:hover {
   background: var(--tag);
+  /* biome-ignore lint/complexity/noImportantStyles: overrides the important account-band button color */
   color: var(--ink) !important;
 }
 .lp .lp-footer {
@@ -603,14 +608,17 @@
 }
 /* !important: the app stylesheet zeroes durations under reduced motion; these reveals keep playing. */
 .lp .scene-visual.is-visible .source-card {
+  /* biome-ignore lint/complexity/noImportantStyles: overrides reduced-motion animation reset */
   animation: lp-appear 1s both !important;
 }
 .lp .scene-visual.is-visible .diff-added {
+  /* biome-ignore lint/complexity/noImportantStyles: overrides reduced-motion animation reset */
   animation: lp-type 1.5s steps(45, end) both !important;
 }
 .lp .scene-visual:not(.is-visible) .reveal {
   opacity: 0;
 }
 .lp .scene-visual.is-visible .reveal {
+  /* biome-ignore lint/complexity/noImportantStyles: overrides reduced-motion animation reset */
   animation: lp-appear 0.8s var(--d) both !important;
 }

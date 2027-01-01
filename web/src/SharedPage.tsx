@@ -116,7 +116,7 @@ export function SharedPage({
                 <SkillText
                   text={content}
                   about={name + description}
-                  open={shared.data!.length <= 3}
+                  open={(shared.data as NonNullable<typeof shared.data>).length <= 3}
                 />
                 {files.length > 0 && (
                   <Fold

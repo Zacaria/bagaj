@@ -56,7 +56,9 @@ test("real server: assets, authentication, rate limiting, persistence and passwo
   const port = await new Promise<number>((resolve) => {
     const s = createServer();
     s.listen(0, "127.0.0.1", () => {
-      const port = (s.address() as any).port;
+      const address = s.address();
+      assert.ok(address && typeof address !== "string");
+      const port = address.port;
       s.close(() => resolve(port));
     });
   });
@@ -76,8 +78,10 @@ test("real server: assets, authentication, rate limiting, persistence and passwo
       { cwd: dir, env: { ...env, TRUST_PROXY: String(trust) }, stdio: ["ignore", "pipe", "pipe"] },
     );
     let output = "";
-    child.stdout!.on("data", (v) => (output += v));
-    child.stderr!.on("data", (v) => (output += v));
+    assert.ok(child.stdout);
+    assert.ok(child.stderr);
+    child.stdout.on("data", (v) => (output += v));
+    child.stderr.on("data", (v) => (output += v));
     for (let i = 0; i < 400; i++) {
       if (output.includes("Bagaj is running")) return;
       if (child.exitCode !== null) throw new Error(output);
@@ -111,8 +115,12 @@ test("real server: assets, authentication, rate limiting, persistence and passwo
   assert.equal(shared.headers.get("x-robots-tag"), "noindex, nofollow");
   assert.equal(await (await fetch(origin + "/..%2f..")).text(), "INDEX");
   const asset = await fetch(origin + "/assets/x.js");
-  assert.match(asset.headers.get("content-type")!, /javascript/);
-  assert.match(asset.headers.get("cache-control")!, /immutable/);
+  const contentType = asset.headers.get("content-type");
+  const cacheControl = asset.headers.get("cache-control");
+  assert.ok(contentType);
+  assert.ok(cacheControl);
+  assert.match(contentType, /javascript/);
+  assert.match(cacheControl, /immutable/);
   assert.equal((await post("/", {})).status, 405);
   const email = "owner@example.test",
     password = "Synthetic-password-123";
@@ -138,7 +146,7 @@ test("real server: assets, authentication, rate limiting, persistence and passwo
     body: "a".repeat(2 * 1024 * 1024 + 1),
   });
   assert.equal(oversized.status, 413);
-  assert.equal(((await oversized.json()) as any).error, "too_large");
+  assert.equal(((await oversized.json()) as { error: string }).error, "too_large");
   const runPassword = (address: string) =>
     new Promise<number | null>((resolve) => {
       const p = spawn(
@@ -151,7 +159,8 @@ test("real server: assets, authentication, rate limiting, persistence and passwo
         ],
         { cwd: dir, env, stdio: ["pipe", "pipe", "pipe"] },
       );
-      p.stdin!.end("New-password-123\n");
+      assert.ok(p.stdin);
+      p.stdin.end("New-password-123\n");
       p.on("exit", resolve);
     });
   assert.equal(await runPassword("missing@example.test"), 1);

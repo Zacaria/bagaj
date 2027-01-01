@@ -273,7 +273,7 @@ export function Review({
     const { name } = row.choice;
     if (name.length > 64 || !validName.test(name))
       return "Lowercase letters, numbers and single hyphens.";
-    if (uses.get(name)! > 1) return "This name is used twice in this import.";
+    if ((uses.get(name) as number) > 1) return "This name is used twice in this import.";
     return failure?.code === "conflict" && failure.names.includes(name)
       ? "This name is already taken."
       : "";
@@ -319,7 +319,10 @@ export function Review({
     setFailure(null);
     const skills = selected.map(({ row, name }) => ({
       name,
-      content: name === row.item.name ? row.found.text! : withName(row.found.text!, name),
+      content:
+        name === row.item.name
+          ? (row.found.text as string)
+          : withName(row.found.text as string, name),
       version: row.choice.mode === "version" ? (row.item.version ?? 0) : 0,
       files: listed(row.found),
     }));
@@ -479,7 +482,7 @@ export function Review({
                     <Secrets found={row.found} conflict />
                     {item.version !== null && (
                       <Fold summary="See what changes" keep key={item.version}>
-                        <Changes name={item.name!} found={row.found} />
+                        <Changes name={item.name as string} found={row.found} />
                       </Fold>
                     )}
                     <Texts found={row.found} foreign={!!note} />
@@ -687,7 +690,7 @@ function Texts({ found, foreign }: { found: Found; foreign: boolean }) {
           <FileList
             files={kept}
             scripts={scripts}
-            read={(path) => kept.find((f) => f.path === path)!.read()}
+            read={(path) => (kept.find((f) => f.path === path) as (typeof kept)[number]).read()}
           />
         </Fold>
       )}
@@ -722,7 +725,7 @@ function Changes({ name, found }: { name: string; found: Found }) {
       .skill(name)
       .then(({ skill }) => {
         const path = `${name}/SKILL.md`,
-          text = found.text!;
+          text = found.text as string;
         const before = new Map(skill.files.map((f) => [f.path, f.digest]));
         const files: FileChange[] = sent(found).flatMap((f): FileChange[] =>
           before.get(f.path) === f.digest

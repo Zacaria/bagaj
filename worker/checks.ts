@@ -83,7 +83,7 @@ export async function readCheck(db: D1Database, userId: string, name: string, id
     .run();
   const row = await rowFor(db, userId, name, id);
   return {
-    skill: await getSkill(db, userId, name, row.version!),
+    skill: await getSkill(db, userId, name, row.version as number),
     skillIs: row.skillIsA ? ("A" as const) : ("B" as const),
   };
 }

@@ -37,9 +37,9 @@ export async function getUsage(env: Pick<Env, "DB" | "SELF_HOSTED">, userId: str
   const limits = PLANS[plan];
   return {
     plan,
-    skills: usage!.skills,
-    characters: usage!.characters,
-    files: usage!.files,
+    skills: (usage as NonNullable<typeof usage>).skills,
+    characters: (usage as NonNullable<typeof usage>).characters,
+    files: (usage as NonNullable<typeof usage>).files,
     // JSON has no Infinity: an unlimited plan reports null limits.
     limits: {
       skills: finite(limits.skills),

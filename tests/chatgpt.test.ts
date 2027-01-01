@@ -8,16 +8,19 @@ import { makeServer } from "../worker/mcp";
 type Tools = Record<
   string,
   {
+    inputSchema: z.ZodType;
     description: string;
     annotations: { readOnlyHint: boolean; destructiveHint: boolean };
-    handler: (args: unknown, extra: unknown) => Promise<{ structuredContent: any }>;
+    handler: (args: unknown, extra: unknown) => Promise<{ structuredContent: { writing: string } }>;
   }
 >;
 
 test("ChatGPT gets short descriptions for the tools that write, and the writing rules from get_settings", async (t) => {
   const f = await fixture(t),
     cookie = await f.account("chatgpt@example.test");
-  const { user } = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
+  const { user } = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as {
+    user: { id: string };
+  };
   const tools = (tool: string) =>
     (makeServer(f.env, user.id, tool) as unknown as { _registeredTools: Tools })._registeredTools;
   const chatgpt = tools("chatgpt"),
@@ -39,7 +42,9 @@ test("ChatGPT gets short descriptions for the tools that write, and the writing 
   assert.equal(claude.save_state.annotations.destructiveHint, false);
   assert.equal(chatgpt.get_skill.description, tools("copilot").get_skill.description);
   const schema = (client: string) =>
-    z.toJSONSchema((tools(client).skill_check as any).inputSchema) as any;
+    z.toJSONSchema(tools(client).skill_check.inputSchema) as unknown as {
+      properties: { choice: { description: string } };
+    };
   assert.match(schema("copilot").properties.choice.description, /Never answer for them/);
   assert.doesNotMatch(schema("claude").properties.choice.description, /never/i);
   // Exact description and schema snapshots from parent 39a8427, including ChatGPT overrides.
@@ -49,7 +54,7 @@ test("ChatGPT gets short descriptions for the tools that write, and the writing 
         name,
         {
           description: value.description,
-          inputSchema: z.toJSONSchema((value as any).inputSchema),
+          inputSchema: z.toJSONSchema(value.inputSchema),
         },
       ]),
     );

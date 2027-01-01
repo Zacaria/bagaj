@@ -8,7 +8,9 @@ import { makeServer } from "../worker/mcp";
 test("correction guidance respects clean-up settings and test-only saves do not use plan space", async (t) => {
   const f = await fixture(t),
     cookie = await f.account("guidance@example.test");
-  const { user } = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
+  const { user } = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as {
+    user: { id: string };
+  };
   const server = makeServer(f.env, user.id),
     client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -18,7 +20,10 @@ test("correction guidance respects clean-up settings and test-only saves do not 
     await server.close();
   });
   const call = async (name: string, args: Record<string, unknown>) =>
-    (await client.callTool({ name, arguments: args })).structuredContent as any;
+    (await client.callTool({ name, arguments: args })).structuredContent as {
+      next: string;
+      cleanup: { due: boolean };
+    };
   const content = (s: string) => `---\nname: alpha\ndescription: A task\n---\n${s}\n`;
   await call("save_skill", { name: "alpha", content: content("one") });
   const before = await (await f.call("/api/usage", "GET", undefined, cookie)).json();
@@ -42,9 +47,10 @@ test("correction guidance respects clean-up settings and test-only saves do not 
   await f.DB.prepare("UPDATE settings SET cleanupOfferedAt=? WHERE userId=?")
     .bind(Date.now() - 8 * 86400000, user.id)
     .run();
-  let due: any;
+  let due: { next: string; cleanup: { due: boolean } } | undefined;
   for (let i = 0; i < 8; i++)
     due = await call("save_skill", { name: "alpha", content: content(`one\nnew ${i}`) });
+  assert.ok(due);
   assert.equal(due.cleanup.due, true);
   assert.match(due.next, /settings ask for this reminder/);
 });

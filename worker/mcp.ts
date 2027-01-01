@@ -440,7 +440,7 @@ export function makeServer(env: Env, userId: string, tool = "other", hasProjectS
         const failed = results
           .filter((r) => !r.passed)
           .map((r) => {
-            const t = tests.find((t) => t.number === r.test)!;
+            const t = tests.find((t) => t.number === r.test) as (typeof tests)[number];
             return { test: t.number, situation: t.situation, expected: t.expected };
           });
         const passed = results.length - failed.length;

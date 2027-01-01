@@ -5,12 +5,18 @@ import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { fixture } from "./helpers";
 import { makeServer } from "../worker/mcp";
 
+type UserResponse = { user: { id: string } };
+type Checks = { tests: { results: { passed: boolean; version: number }[] }[] };
+type SkillResponse = { skill: { version: number; content: string } };
+
 const text = (body: string) => `---\nname: alpha\ndescription: A task\n---\n${body}\n`;
 
 test("corrections are replayed without storing answers", async (t) => {
   const f = await fixture(t),
     cookie = await f.account("correction@example.test");
-  const { user } = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
+  const { user } = (await (
+    await f.call("/api/me", "GET", undefined, cookie)
+  ).json()) as UserResponse;
   const server = makeServer(f.env, user.id, "test"),
     client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -26,9 +32,10 @@ test("corrections are replayed without storing answers", async (t) => {
     content: text("rule"),
     test: { situation: "case", expected: "right" },
   });
-  assert.deepEqual((saved.structuredContent as any).test, { number: 1, added: true });
-  const start = (await call("skill_test", { step: "start", name: "alpha" }))
-    .structuredContent as any;
+  assert.deepEqual((saved.structuredContent as { test: unknown }).test, { number: 1, added: true });
+  const start = (await call("skill_test", { step: "start", name: "alpha" })).structuredContent as {
+    tests: { expected: string }[];
+  };
   assert.deepEqual(start.tests, [{ test: 1, situation: "case" }]);
   assert.doesNotMatch(JSON.stringify(start), /right/);
   assert.equal((await call("skill_test", { step: "compare", name: "alpha" })).isError, true);
@@ -38,7 +45,7 @@ test("corrections are replayed without storing answers", async (t) => {
       name: "alpha",
       answers: [{ test: 1, answer: "private answer" }],
     })
-  ).structuredContent as any;
+  ).structuredContent as { tests: { expected: string }[] };
   assert.equal(compare.tests[0].expected, "right");
   const record = (
     await call("skill_test", {
@@ -47,11 +54,11 @@ test("corrections are replayed without storing answers", async (t) => {
       version: 1,
       results: [{ test: 1, passed: true }],
     })
-  ).structuredContent as any;
+  ).structuredContent as { passed: number };
   assert.equal(record.passed, 1);
   const checks = (await (
     await f.call("/api/skills/alpha/checks", "GET", undefined, cookie)
-  ).json()) as any;
+  ).json()) as Checks;
   assert.equal(checks.tests[0].results[0].passed, true);
   assert.doesNotMatch(JSON.stringify(checks), /private answer/);
   const duplicate = (
@@ -60,7 +67,7 @@ test("corrections are replayed without storing answers", async (t) => {
       content: text("rule"),
       test: { situation: " case ", expected: " right " },
     })
-  ).structuredContent as any;
+  ).structuredContent as { changed: boolean; test: unknown };
   assert.equal(duplicate.changed, false);
   assert.deepEqual(duplicate.test, { number: 1, added: false });
   const invalid = await call("save_skill", {
@@ -70,8 +77,8 @@ test("corrections are replayed without storing answers", async (t) => {
   });
   assert.equal(invalid.isError, true);
   assert.equal(
-    ((await (await f.call("/api/skills/alpha", "GET", undefined, cookie)).json()) as any).skill
-      .version,
+    ((await (await f.call("/api/skills/alpha", "GET", undefined, cookie)).json()) as SkillResponse)
+      .skill.version,
     1,
   );
   const changed = (
@@ -80,12 +87,12 @@ test("corrections are replayed without storing answers", async (t) => {
       content: text("new rule"),
       test: { situation: "case 2", expected: "right 2" },
     })
-  ).structuredContent as any;
+  ).structuredContent as { next: string };
   assert.match(changed.next, /1 test from earlier corrections/);
   assert.match(changed.next, /skill_cleanup/);
   const newChecks = (await (
     await f.call("/api/skills/alpha/checks", "GET", undefined, cookie)
-  ).json()) as any;
+  ).json()) as Checks;
   assert.equal(newChecks.tests[0].results[0].version, 1);
   assert.equal(newChecks.tests[1].results.length, 0);
   assert.equal(
@@ -116,13 +123,14 @@ test("corrections are replayed without storing answers", async (t) => {
     results: [{ test: 1, passed: false }],
   });
   assert.equal(
-    ((await (await f.call("/api/skills/alpha/checks", "GET", undefined, cookie)).json()) as any)
+    ((await (await f.call("/api/skills/alpha/checks", "GET", undefined, cookie)).json()) as Checks)
       .tests[0].results[0].passed,
     false,
   );
   const otherCookie = await f.account("correction-other@example.test");
-  const otherId = ((await (await f.call("/api/me", "GET", undefined, otherCookie)).json()) as any)
-    .user.id;
+  const otherId = (
+    (await (await f.call("/api/me", "GET", undefined, otherCookie)).json()) as UserResponse
+  ).user.id;
   const otherServer = makeServer(f.env, otherId),
     otherClient = new Client({ name: "other", version: "1" });
   const [x, y] = InMemoryTransport.createLinkedPair();
@@ -163,18 +171,25 @@ test("corrections are replayed without storing answers", async (t) => {
     (await f.call("/api/skills/alpha/tests/1", "DELETE", undefined, cookie)).status,
     404,
   );
-  assert.equal(
-    (await f.DB.prepare("SELECT COUNT(*) n FROM skill_test_results").first<any>())!.n,
-    0,
-  );
+  const resultsCount = await f.DB.prepare("SELECT COUNT(*) n FROM skill_test_results").first<{
+    n: number;
+  }>();
+  assert.ok(resultsCount);
+  assert.equal(resultsCount.n, 0);
   await f.call("/api/skills/alpha", "DELETE", undefined, cookie);
-  assert.equal((await f.DB.prepare("SELECT COUNT(*) n FROM skill_tests").first<any>())!.n, 0);
+  const testsCount = await f.DB.prepare("SELECT COUNT(*) n FROM skill_tests").first<{
+    n: number;
+  }>();
+  assert.ok(testsCount);
+  assert.equal(testsCount.n, 0);
 });
 
 test("test limit prevents saving a correction", async (t) => {
   const f = await fixture(t),
     cookie = await f.account("limit@example.test");
-  const { user } = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
+  const { user } = (await (
+    await f.call("/api/me", "GET", undefined, cookie)
+  ).json()) as UserResponse;
   const server = makeServer(f.env, user.id),
     client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -204,7 +219,9 @@ test("test limit prevents saving a correction", async (t) => {
   });
   assert.equal(rejected.isError, true);
   assert.match(JSON.stringify(rejected.content), /30 tests/);
-  const skill = (await (await f.call("/api/skills/alpha", "GET", undefined, cookie)).json()) as any;
+  const skill = (await (
+    await f.call("/api/skills/alpha", "GET", undefined, cookie)
+  ).json()) as SkillResponse;
   assert.equal(skill.skill.version, 1);
   assert.equal(skill.skill.content, text("rule"));
 });

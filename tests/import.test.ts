@@ -26,6 +26,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DiffView } from "../web/src/components/DiffView";
 
+type PreviewItem = {
+  name: string;
+  status: string;
+  version: number | null;
+  suggestion: string;
+  reason: string;
+};
+
 test("exported ZIP passes system unzip", async (t) => {
   const probe = spawnSync("unzip", ["-v"]);
   if (probe.error) return t.skip("unzip is not installed");
@@ -83,7 +91,9 @@ const content = (name: string, body = "x") => `---\nname: ${name}\ndescription: 
 test("limits reject the whole batch and report the names that do not fit", async (t) => {
   const f = await fixture(t),
     cookie = await f.account("batch-limit@example.test");
-  const me = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
+  const me = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as {
+    user: { id: string };
+  };
   for (let i = 0; i < 24; i++) await saveSkill(f.env, me.user.id, `s${i}`, content(`s${i}`), "web");
   const skills = ["a", "b", "c"].map((name) => ({
     name,
@@ -93,15 +103,14 @@ test("limits reject the whole batch and report the names that do not fit", async
   }));
   const result = await f.call("/api/import", "POST", { skills }, cookie);
   assert.equal(result.status, 409);
-  const refusal = (await result.json()) as any;
+  const refusal = (await result.json()) as { names: string[]; message: string };
   assert.deepEqual(refusal.names, ["b", "c"]);
   assert.match(refusal.message, /^Nothing was imported\. .*These 2 skills do not fit: b, c\./);
-  assert.equal(
-    (await f.DB.prepare("SELECT COUNT(*) AS n FROM skills WHERE userId=?")
-      .bind(me.user.id)
-      .first<any>())!.n,
-    24,
-  );
+  const count = await f.DB.prepare("SELECT COUNT(*) AS n FROM skills WHERE userId=?")
+    .bind(me.user.id)
+    .first<{ n: number }>();
+  assert.ok(count);
+  assert.equal(count.n, 24);
 });
 
 test("500 skills exceeding one megabyte use multiple transactional chunks", async (t) => {
@@ -121,7 +130,9 @@ test("500 skills exceeding one megabyte use multiple transactional chunks", asyn
 test("concurrent account change never overwrites a skill", async (t) => {
   const f = await fixture(t),
     cookie = await f.account("race@example.test");
-  const me = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
+  const me = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as {
+    user: { id: string };
+  };
   const original = f.env.DB;
   const batch = original.batch.bind(original);
   let raced = false;
@@ -148,11 +159,13 @@ test("concurrent account change never overwrites a skill", async (t) => {
       [{ name: "race", content: content("race", "import"), version: 0, files: [] }],
       undefined,
     ),
-    (error: any) => error.status === 409,
+    (error: unknown) =>
+      typeof error === "object" && error !== null && "status" in error && error.status === 409,
   );
   const saved = await f.DB.prepare("SELECT content FROM skills WHERE userId=? AND name=?")
     .bind(me.user.id, "race")
-    .first<any>();
+    .first<{ content: string }>();
+  assert.ok(saved);
   assert.equal(saved.content, content("race", "concurrent"));
 });
 
@@ -176,9 +189,9 @@ test("preview detects repeated names, account conflicts and invalid names", asyn
     { skills: texts.map((content) => ({ content, files: [] })) },
     cookie,
   );
-  const items = ((await result.json()) as any).items;
+  const items = ((await result.json()) as { items: PreviewItem[] }).items;
   assert.deepEqual(
-    items.map((item: any) => item.status),
+    items.map((item) => item.status),
     ["new", "identical", "conflict", "new", "conflict", "invalid", "invalid"],
   );
   assert.equal(items[2].version, null);
@@ -193,7 +206,7 @@ test("preview detects repeated names, account conflicts and invalid names", asyn
         { skills: [{ content: content("one", "different"), files: [] }] },
         cookie,
       )
-    ).json()) as any
+    ).json()) as { items: PreviewItem[] }
   ).items[0];
   assert.equal(existing.version, 1);
 });
@@ -219,12 +232,18 @@ test("updates retain history and note and other accounts stay isolated", async (
   );
   assert.deepEqual(await result.json(), { created: 1, updated: 1 });
   const history = (
-    (await (await f.call("/api/skills/one/versions", "GET", undefined, a)).json()) as any
+    (await (await f.call("/api/skills/one/versions", "GET", undefined, a)).json()) as {
+      versions: { note: string }[];
+    }
   ).versions;
   assert.equal(history[0].note, "from archive");
   assert.equal(history.length, 2);
   assert.equal(
-    ((await (await f.call("/api/skills/one", "GET", undefined, b)).json()) as any).skill.content,
+    (
+      (await (await f.call("/api/skills/one", "GET", undefined, b)).json()) as {
+        skill: { content: string };
+      }
+    ).skill.content,
     content("one", "other user"),
   );
 });
@@ -232,7 +251,9 @@ test("updates retain history and note and other accounts stay isolated", async (
 test("character limits allow shrinking even when already over the limit", async (t) => {
   const f = await fixture(t),
     cookie = await f.account("chars-import@example.test");
-  const me = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
+  const me = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as {
+    user: { id: string };
+  };
   await saveSkill(f.env, me.user.id, "a", content("a", "x"), "web");
   await f.DB.prepare("UPDATE skills SET content=? WHERE userId=? AND name='a'")
     .bind(content("a", "x".repeat(160000)), me.user.id)
@@ -244,7 +265,7 @@ test("character limits allow shrinking even when already over the limit", async 
     cookie,
   );
   assert.equal(tooBig.status, 409);
-  assert.deepEqual(((await tooBig.json()) as any).names, ["b"]);
+  assert.deepEqual(((await tooBig.json()) as { names: string[] }).names, ["b"]);
   const shrink = await f.call(
     "/api/import",
     "POST",
@@ -401,7 +422,9 @@ test("export then import into an empty account gives identical texts", async (t)
     assert.equal((await f.call(`/api/skills/${name}`, "PUT", { content: text }, a)).status, 200);
   const exported = async (cookie: string) => {
     const response = await f.call("/api/export", "GET", undefined, cookie);
-    assert.match(response.headers.get("content-disposition")!, /bagaj-skills-[\d-]+\.zip/);
+    const disposition = response.headers.get("content-disposition");
+    assert.ok(disposition);
+    assert.match(disposition, /bagaj-skills-[\d-]+\.zip/);
     return readZipFile(await response.blob());
   };
   const found = await exported(a);
@@ -409,7 +432,7 @@ test("export then import into an empty account gives identical texts", async (t)
     found.map((item) => item.path),
     ["crlf/SKILL.md", "emoji/SKILL.md", "loose/SKILL.md"],
   );
-  const preview: any = await (
+  const preview: { items: PreviewItem[] } = await (
     await f.call(
       "/api/import/preview",
       "POST",
@@ -417,7 +440,7 @@ test("export then import into an empty account gives identical texts", async (t)
       b,
     )
   ).json();
-  assert.ok(preview.items.every((item: any) => item.status === "new"));
+  assert.ok(preview.items.every((item) => item.status === "new"));
   const saved = await f.call(
     "/api/import",
     "POST",
@@ -437,7 +460,7 @@ test("export then import into an empty account gives identical texts", async (t)
     Object.values(texts),
   );
   // The same archive again: nothing to do.
-  const again: any = await (
+  const again: { items: PreviewItem[] } = await (
     await f.call(
       "/api/import/preview",
       "POST",
@@ -445,7 +468,7 @@ test("export then import into an empty account gives identical texts", async (t)
       b,
     )
   ).json();
-  assert.ok(again.items.every((item: any) => item.status === "identical"));
+  assert.ok(again.items.every((item) => item.status === "identical"));
   assert.equal((await f.call("/api/export", "GET")).status, 401);
 });
 
@@ -534,7 +557,7 @@ test("import previews, saves, and exports without overwriting stale versions", a
     cookie,
   );
   assert.equal(preview.status, 200);
-  assert.equal(((await preview.json()) as any).items[0].status, "new");
+  assert.equal(((await preview.json()) as { items: PreviewItem[] }).items[0].status, "new");
   const saved = await f.call(
     "/api/import",
     "POST",
@@ -549,7 +572,7 @@ test("import previews, saves, and exports without overwriting stale versions", a
     cookie,
   );
   assert.equal(stale.status, 409);
-  assert.deepEqual(((await stale.json()) as any).names, ["a"]);
+  assert.deepEqual(((await stale.json()) as { names: string[] }).names, ["a"]);
   const exported = await f.call("/api/export", "GET", undefined, cookie);
   assert.equal(
     new TextDecoder().decode(

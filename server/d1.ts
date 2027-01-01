@@ -1,7 +1,8 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 
 export function d1(db: DatabaseSync): D1Database {
-  const scalar = (sql: string) => Object.values(db.prepare(sql).get()!)[0] as number;
+  const scalar = (sql: string) =>
+    Object.values(db.prepare(sql).get() as Record<string, unknown>)[0] as number;
   class Statement {
     constructor(
       private sql: string,

@@ -118,12 +118,14 @@ test("disconnect atomically removes the selected owner's codes and tokens only",
   const other = await f.DB.prepare("SELECT id FROM user WHERE email=?")
     .bind("other@example.com")
     .first<{ id: string }>();
+  assert.ok(owner);
+  assert.ok(other);
   for (const c of ["a", "b"])
     await f.DB.prepare("INSERT INTO oauth_clients VALUES(?,?,?,?)").bind(c, c, "[]", 1).run();
   for (const [user, client] of [
-    [owner!.id, "a"],
-    [owner!.id, "b"],
-    [other!.id, "a"],
+    [owner.id, "a"],
+    [owner.id, "b"],
+    [other.id, "a"],
   ]) {
     const key = user + client;
     await f.DB.prepare(
@@ -143,6 +145,6 @@ test("disconnect atomically removes the selected owner's codes and tokens only",
       `SELECT userId,clientId FROM ${table} ORDER BY userId,clientId`,
     ).all();
     assert.equal(rows.results.length, 2);
-    assert.ok(!rows.results.some((r) => r.userId === owner!.id && r.clientId === "a"));
+    assert.ok(!rows.results.some((r) => r.userId === owner.id && r.clientId === "a"));
   }
 });

@@ -15,7 +15,7 @@ Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Report a
 
 ## Commit and pull request titles
 
-Write commit subjects and pull request titles in English using `type(scope)!: description`: a lowercase alphabetic type, an optional non-empty scope without spaces or parentheses, an optional `!` for a breaking change, a colon and space, and a description starting with a non-whitespace character. CI checks the pull request title, every commit message against conventional commit rules, and the code.
+Write commit subjects and pull request titles in English using `type(scope)!: description`: a lowercase alphabetic type, an optional non-empty scope without spaces or parentheses, an optional `!` for a breaking change, a colon and space, and a description starting with a non-whitespace character. CI checks the pull request title, every commit message against conventional commit rules, and the code. The checks on commit messages and code also run on every push to `main`.
 
 Examples:
 
@@ -24,15 +24,17 @@ Examples:
 
 ## Format and lint
 
-Format the code, then run the same checks as CI:
+Format the code, then run the same checks as CI. A warning fails the checks.
 
 ```sh
 npm run format && uvx ruff@0.17.8 format .
-uvx ruff@0.17.8 check .
-npx --yes @biomejs/biome@2.6.12 lint .
+npm run format:check && npm run typecheck
+uvx ruff@0.17.8 check . && uvx ruff@0.17.8 format --check .
+npx --yes @biomejs/biome@2.6.12 lint --error-on-warnings .
+uvx --from actionlint-py==1.7.12.25 actionlint
 ```
 
-Optionally install Lefthook and run `lefthook install` to format and check staged files and check commit messages on commit, and check all code on push.
+Optionally install Lefthook and run `lefthook install` to format and check staged files, types and commit messages on commit, and run all these checks on push. The hooks need `npm install`.
 
 To skip formatting commits in `git blame`, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 

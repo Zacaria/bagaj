@@ -16,9 +16,9 @@ test("failure reports pass fixed words only", () => {
   );
   assert.deepEqual([...new Set(calls)].sort(), [
     '"404"',
-    '"server", `GET /api/me ${e.status}`',
+    `"server", \`GET /api/me \${e.status}\``,
     '"step", "connecteur"',
     '"step", "connexion"',
-    '"step", tool === "other" ? "connecteur" : `connecteur-${tool}`',
+    `"step", tool === "other" ? "connecteur" : \`connecteur-\${tool}\``,
   ]);
 });

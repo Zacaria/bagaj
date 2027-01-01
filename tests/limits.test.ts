@@ -14,13 +14,13 @@ test("skill count, deletion, usage and MCP limits", async (t) => {
     assert.equal((await save(`s${i}`, i === 1 ? "é😀" : "x")).status, 200);
   const rejected = await save("s26");
   assert.equal(rejected.status, 409);
-  const failure: any = await rejected.json();
+  const failure: { error: string; message: string } = await rejected.json();
   assert.equal(failure.error, "limit_reached");
   assert.equal(
     failure.message,
     "Your free plan holds 25 skills and you already have 25. Delete a skill to save a new one. Or upgrade to Plus in Settings: https://bagaj.io/settings#plan",
   );
-  const usage: any = await (await f.call("/api/usage", "GET", undefined, cookie)).json();
+  const usage: unknown = await (await f.call("/api/usage", "GET", undefined, cookie)).json();
   assert.deepEqual(usage, {
     plan: "free",
     skills: 25,
@@ -42,7 +42,7 @@ test("skill count, deletion, usage and MCP limits", async (t) => {
 
   const redirect_uri = "https://client.example/callback",
     verifier = "x".repeat(43);
-  const client: any = await (
+  const client: { client_id: string } = await (
     await f.call("/oauth/register", "POST", { client_name: "Test", redirect_uris: [redirect_uri] })
   ).json();
   const p = {
@@ -57,10 +57,10 @@ test("skill count, deletion, usage and MCP limits", async (t) => {
   const { user } = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as {
     user: { id: string };
   };
-  const approved: any = await (
+  const approved: { redirect: string } = await (
     await f.call("/api/oauth/approve", "POST", { ...p, expectedUserId: user.id }, cookie)
   ).json();
-  const tokens: any = await (
+  const tokens: { access_token: string } = await (
     await f.call("/oauth/token", "POST", {
       grant_type: "authorization_code",
       client_id: client.client_id,
@@ -81,7 +81,13 @@ test("skill count, deletion, usage and MCP limits", async (t) => {
           accept: "application/json, text/event-stream",
         },
       )
-    ).json()) as any;
+    ).json()) as {
+      result: {
+        isError: boolean;
+        content: { text: string }[];
+        structuredContent: { usage: { skills: number } };
+      };
+    };
   const mcp = (await rpc("save_skill", { name: "s26", content: content("s26") })).result;
   assert.equal(mcp.isError, true);
   assert.equal(
@@ -118,7 +124,7 @@ test("character limits count only current content and allow shrinking above limi
   assert.equal((await save("b", "b".repeat(60000))).status, 200);
   const rejected = await save("c", "c".repeat(60000));
   assert.equal(rejected.status, 409);
-  const failure: any = await rejected.json();
+  const failure: { error: string; message: string } = await rejected.json();
   assert.equal(failure.error, "limit_reached");
   const total = [
     ...content("a", "a".repeat(60000)),
@@ -145,7 +151,7 @@ test("character limits count only current content and allow shrinking above limi
     .bind(content("b", "b".repeat(140000)))
     .run();
   assert.equal((await save("a", "a".repeat(101))).status, 409);
-  const same: any = await (await save("a", "a".repeat(99))).json();
+  const same: { changed: boolean } = await (await save("a", "a".repeat(99))).json();
   assert.equal(same.changed, false);
 });
 
@@ -153,12 +159,16 @@ test("MCP character limit message has no commercial wording", async (t) => {
   const { saveSkill } = await import("../worker/skills");
   const f = await fixture(t);
   const cookie = await f.account("mcp-characters@example.test");
-  const user = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
+  const user = (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as {
+    user: { id: string };
+  };
   await saveSkill(f.env, user.user.id, "a", content("a", "a".repeat(60000)), "mcp");
   await saveSkill(f.env, user.user.id, "b", content("b", "b".repeat(60000)), "mcp");
   await assert.rejects(
     saveSkill(f.env, user.user.id, "c", content("c", "c".repeat(60000)), "mcp"),
-    (error: any) => {
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.ok("code" in error);
       assert.equal(error.code, "limit_reached");
       assert.doesNotMatch(error.message, /plan|price|http|Plus/i);
       assert.match(error.message, /150,000/);

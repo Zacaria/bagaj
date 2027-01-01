@@ -2,6 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fixture } from "./helpers";
 
+type Grant = { email: string; createdAt: number };
+type Usage = {
+  plan: string;
+  limits: { skills: number | null; characters: number | null; files: number | null };
+  skills: number;
+  characters: number;
+  billing: { enabled: boolean };
+};
+
 const content = (name: string, body = "x") => `---\nname: ${name}\ndescription: Test\n---\n${body}`;
 
 test("verified admins manage grants and verified recipients have unlimited usage", async (t) => {
@@ -16,7 +25,9 @@ test("verified admins manage grants and verified recipients have unlimited usage
   const other = await f.account("other@example.test");
   const granted = await f.account("granted@example.test");
   const me = async (cookie: string) =>
-    (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any;
+    (await (await f.call("/api/me", "GET", undefined, cookie)).json()) as {
+      user: { id: string; admin: boolean };
+    };
   assert.equal((await me(admin)).user.admin, false);
   assert.equal((await me(other)).user.admin, false);
   await verify("other@example.test");
@@ -28,7 +39,7 @@ test("verified admins manage grants and verified recipients have unlimited usage
     ] as const) {
       const r = await f.call(path, method, body, cookie);
       assert.equal(r.status, 403);
-      assert.equal(((await r.json()) as any).error, "forbidden");
+      assert.equal(((await r.json()) as { error: string }).error, "forbidden");
     }
   }
   await verify("admin@example.test");
@@ -36,27 +47,31 @@ test("verified admins manage grants and verified recipients have unlimited usage
   for (const email of [null, "invalid", "a".repeat(254) + "@x"]) {
     const r = await f.call("/api/admin/grants", "POST", { email }, admin);
     assert.equal(r.status, 400);
-    assert.equal(((await r.json()) as any).error, "invalid_email");
+    assert.equal(((await r.json()) as { error: string }).error, "invalid_email");
   }
-  const added: any = await (
+  const added: { grant: Grant } = await (
     await f.call("/api/admin/grants", "POST", { email: " Granted@Example.test " }, admin)
   ).json();
   assert.equal(added.grant.email, "granted@example.test");
   assert.equal(typeof added.grant.createdAt, "number");
   assert.deepEqual(
-    ((await (await f.call("/api/admin/grants", "GET", undefined, admin)).json()) as any).grants,
+    (
+      (await (await f.call("/api/admin/grants", "GET", undefined, admin)).json()) as {
+        grants: Grant[];
+      }
+    ).grants,
     [added.grant],
   );
   assert.deepEqual(
     (
       (await (
         await f.call("/api/admin/grants", "POST", { email: "GRANTED@example.test" }, admin)
-      ).json()) as any
+      ).json()) as { grant: Grant }
     ).grant,
     added.grant,
   );
   const usage = async (cookie: string) =>
-    (await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as any;
+    (await (await f.call("/api/usage", "GET", undefined, cookie)).json()) as Usage;
   const save = (cookie: string, name: string, body = "x") =>
     f.call(`/api/skills/${name}`, "PUT", { content: content(name, body) }, cookie);
   assert.equal((await save(granted, "a", "a".repeat(60000))).status, 200);

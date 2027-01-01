@@ -32,7 +32,8 @@ test("installation sentences and copy blocks match the script", () => {
 });
 test("ChatGPT setup explains how to refresh an older connection", async () => {
   const { setupPrompt } = await import("../web/src/landing/install");
-  const chatgpt = installTools().find((tool) => tool.id === "chatgpt")!;
+  const chatgpt = installTools().find((tool) => tool.id === "chatgpt");
+  assert.ok(chatgpt);
   const guidance =
     "If you connected Bagaj before 30 December 2026, open Bagaj's plugin settings in ChatGPT, select Refresh tools, then start a new chat.";
   assert.ok(chatgpt.steps?.includes(guidance));

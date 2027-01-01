@@ -114,7 +114,7 @@ async function ensurePrice(env: Env) {
       "product_data[name]": "Bagaj Plus",
       lookup_key: PRICE_KEY,
     }));
-  priceCache = { key: env.STRIPE_SECRET_KEY!, id: price.id };
+  priceCache = { key: env.STRIPE_SECRET_KEY as string, id: price.id };
   return price.id;
 }
 export async function upsertSubscription(
@@ -317,7 +317,7 @@ export async function webhook(request: Request, env: Env) {
     return new Response(null, { status: 400 });
   const key = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(env.STRIPE_WEBHOOK_SECRET!),
+    new TextEncoder().encode(env.STRIPE_WEBHOOK_SECRET as string),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
@@ -336,7 +336,17 @@ export async function webhook(request: Request, env: Env) {
     });
   if (!valid) return new Response(null, { status: 400 });
   try {
-    const event = JSON.parse(raw) as { type: string; created: number; data: { object: any } };
+    const event = JSON.parse(raw) as {
+      type: string;
+      created: number;
+      data: {
+        object: StripeSubscription & {
+          mode: string;
+          subscription: string | { id: string };
+          client_reference_id: string;
+        };
+      };
+    };
     if (event.type === "checkout.session.completed" && event.data.object.mode === "subscription") {
       const session = event.data.object;
       const id =

@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: rules are grouped by component; a later, less specific selector never overrides an earlier more specific one, so order does not change the rendering */
 @import "./landing/tokens.css";
 @import "tailwindcss";
 :root {
@@ -718,7 +719,9 @@ pre {
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
+    /* biome-ignore lint/complexity/noImportantStyles: overrides universal reduced-motion animation-duration reset */
     animation-duration: 3s !important;
+    /* biome-ignore lint/complexity/noImportantStyles: overrides universal reduced-motion iteration-count reset */
     animation-iteration-count: infinite !important;
   }
 }
@@ -1846,7 +1849,9 @@ main.share-page .back {
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton-bar > div {
+    /* biome-ignore lint/complexity/noImportantStyles: overrides universal reduced-motion animation-duration reset */
     animation-duration: 3s !important;
+    /* biome-ignore lint/complexity/noImportantStyles: overrides universal reduced-motion iteration-count reset */
     animation-iteration-count: infinite !important;
   }
 }
@@ -1962,9 +1967,13 @@ main.share-page .back {
   *,
   *::before,
   *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: overrides component scroll behavior under reduced motion */
     scroll-behavior: auto !important;
+    /* biome-ignore lint/complexity/noImportantStyles: overrides component transition durations under reduced motion */
     transition-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: overrides component animation durations under reduced motion */
     animation-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: overrides component animation iteration counts under reduced motion */
     animation-iteration-count: 1 !important;
   }
 }

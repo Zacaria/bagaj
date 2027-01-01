@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: rules are grouped by component; a later, less specific selector never overrides an earlier more specific one, so order does not change the rendering */
 .hero {
   position: relative;
   overflow: hidden;
@@ -132,6 +133,7 @@
 .hero .hero__canvas,
 .hero [data-step],
 .hero .hero__result {
+  /* biome-ignore lint/complexity/noImportantStyles: overrides reduced-motion transition-duration reset */
   transition: opacity 0.6s !important;
 }
 .hero .hero__scene.is-ready .hero__canvas {
@@ -197,6 +199,7 @@
 .hero .hero__card {
   transition:
     border-color 0.6s,
+    /* biome-ignore lint/complexity/noImportantStyles: overrides reduced-motion transition-duration reset */
     box-shadow 0.6s !important;
 }
 .hero .hero__card[data-picked] {

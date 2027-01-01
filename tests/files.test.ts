@@ -11,6 +11,30 @@ import { readZip } from "../worker/zip";
 import { readZipFile } from "../web/src/lib/import";
 import { fixture, origin, rpc, token } from "./helpers";
 
+type FileInfo = { path: string; size: number; digest: string };
+type NativeSkill = {
+  frontmatter: { name: string };
+  uri: string;
+  resources: { uri: string; digest: string; size: number }[];
+};
+type RpcResult = {
+  result: {
+    skills: NativeSkill[];
+    skill: NativeSkill;
+    contents: { blob?: string; text: string; uri: string }[];
+    structuredContent: {
+      skill: { files: FileInfo[] };
+      text: string;
+      nextOffset?: number;
+      binary: boolean;
+      zip: string;
+    };
+    content: { text: string }[];
+    isError: boolean;
+  };
+  error: unknown;
+};
+
 const text = (name: string, body = "x") => `---\nname: ${name}\ndescription: test\n---\n${body}`;
 const sha = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
 const bytesOf = async (response: Response) => {
@@ -49,7 +73,11 @@ async function setup(t: Parameters<typeof fixture>[0], env?: Record<string, stri
     assert.equal(r.status, 200, await r.clone().text());
   };
   const skill = async (name: string) =>
-    ((await (await get(`/api/skills/${name}`)).json()) as any).skill;
+    (
+      (await (await get(`/api/skills/${name}`)).json()) as {
+        skill: { files: FileInfo[]; content: string };
+      }
+    ).skill;
   return { ...f, cookie, get, save, skill };
 }
 
@@ -131,7 +159,7 @@ test("import then export gives a byte-identical folder", async (t) => {
   }
   // What the browser reads back is what the account holds.
   const [found] = await readZipFile(new Blob([zip as BlobPart]));
-  const preview: any = await (
+  const preview: { items: { status: string }[] } = await (
     await f.call(
       "/api/import/preview",
       "POST",
@@ -163,7 +191,7 @@ test("a version keeps its files: text saves, new folders and restores", async (t
   await f.save("a", { "run.sh": "one", "old.txt": "old" });
   const first = (await f.skill("a")).files;
   assert.deepEqual(
-    first.map((x: any) => [x.path, x.size, x.digest]),
+    first.map((x: FileInfo) => [x.path, x.size, x.digest]),
     [
       ["old.txt", 3, sha("old")],
       ["run.sh", 3, sha("one")],
@@ -172,7 +200,11 @@ test("a version keeps its files: text saves, new folders and restores", async (t
   await f.call("/api/skills/a", "PUT", { content: text("a", "new text") }, f.cookie);
   assert.deepEqual((await f.skill("a")).files, first);
   await f.save("a", { "run.sh": "two", "new.txt": "new" }, 2, "new text");
-  const v3: any = ((await (await f.get("/api/skills/a/versions/3")).json()) as any).version;
+  const v3 = (
+    (await (await f.get("/api/skills/a/versions/3")).json()) as {
+      version: { fileChanges: unknown[] };
+    }
+  ).version;
   assert.deepEqual(v3.fileChanges, [
     { path: "new.txt", change: "added" },
     { path: "old.txt", change: "removed" },
@@ -180,7 +212,7 @@ test("a version keeps its files: text saves, new folders and restores", async (t
   ]);
   const restore = async (version: unknown) =>
     f.call("/api/skills/a/restore", "POST", { version }, f.cookie);
-  const restored: any = await (await restore(1)).json();
+  const restored: { changed: boolean; version: number } = await (await restore(1)).json();
   assert.deepEqual([restored.changed, restored.version], [true, 4]);
   const now = await f.skill("a");
   assert.equal(now.content, text("a"));
@@ -195,7 +227,7 @@ test("a version keeps its files: text saves, new folders and restores", async (t
     ),
     "two",
   );
-  assert.equal(((await (await restore(4)).json()) as any).changed, false);
+  assert.equal(((await (await restore(4)).json()) as { changed: boolean }).changed, false);
   assert.equal((await restore(99)).status, 404);
   assert.equal((await restore("1 OR 1")).status, 404);
 });
@@ -224,7 +256,7 @@ test("another account reads, references and restores nothing", async (t) => {
     other,
   );
   assert.equal(stolen.status, 409);
-  const refusal: any = await stolen.json();
+  const refusal: { error: string; names: string[] } = await stolen.json();
   assert.deepEqual([refusal.error, refusal.names], ["missing_files", ["b"]]);
   assert.equal((await f.get("/api/skills/b", other)).status, 404);
 });
@@ -246,16 +278,18 @@ test("a share link serves its own version, and none once revoked", async (t) => 
   const f = await setup(t);
   await f.save("a", { "run.sh": "shared" });
   await f.save("private", { "run.sh": "not shared" });
-  const created: any = await (
+  const created: { share?: { token: string }; token: string } = await (
     await f.call("/api/shares", "POST", { skills: [{ name: "a", version: 1 }] }, f.cookie)
   ).json();
   const link = created.share?.token ?? created.token;
   await f.save("a", { "run.sh": "later", "later.txt": "x" }, 1);
   const read = (skill: string, path: string) =>
     f.get(`/api/shared/${link}/files?${new URLSearchParams({ skill, path })}`, "");
-  const page: any = await (await f.get(`/api/shared/${link}`, "")).json();
+  const page: { skills: { files: FileInfo[] }[] } = await (
+    await f.get(`/api/shared/${link}`, "")
+  ).json();
   assert.deepEqual(
-    page.skills.map((s: any) => s.files.map((x: any) => x.path)),
+    page.skills.map((s) => s.files.map((x) => x.path)),
     [["run.sh"]],
   );
   assert.equal(new TextDecoder().decode(await bytesOf(await read("a", "run.sh"))), "shared");
@@ -268,7 +302,7 @@ test("a share link serves its own version, and none once revoked", async (t) => 
 
 test("the quota counts a content once, refuses past it, and frees it with the skill", async (t) => {
   const f = await setup(t);
-  const usage = async () => ((await (await f.get("/api/usage")).json()) as any).files;
+  const usage = async () => ((await (await f.get("/api/usage")).json()) as { files: number }).files;
   const big = (n: number) => new Uint8Array(9 * 1024 * 1024).fill(n);
   await f.save("a", { one: big(1) });
   await f.save("copy", { same: big(1) });
@@ -277,7 +311,7 @@ test("the quota counts a content once, refuses past it, and frees it with the sk
   assert.equal(await usage(), 18 * 1024 * 1024);
   const refused = await f.call("/api/files", "PUT", big(3), f.cookie);
   assert.equal(refused.status, 409);
-  const body: any = await refused.json();
+  const body: { error: string; message: string } = await refused.json();
   assert.equal(body.error, "limit_reached");
   assert.match(
     body.message,
@@ -326,10 +360,11 @@ test("Claude gets every file of a skill, with the size and digest announced", as
   await f.save("full", { ...FOLDER, "a b/100% [x]#?.txt": "odd name" });
   const { access_token } = await token(f, f.cookie, "Claude");
   const call = async (method: string, params = {}, access = access_token) =>
-    (await (await rpc(f, access, method, params)).json()) as any;
+    (await (await rpc(f, access, method, params)).json()) as RpcResult;
   const listed = (await call("skills/list")).result.skills.find(
-    (s: any) => s.frontmatter.name === "full",
+    (s: NativeSkill) => s.frontmatter.name === "full",
   );
+  assert.ok(listed);
   assert.equal(listed.resources.length, 7);
   assert.deepEqual((await call("skills/get", { uri: listed.uri })).result.skill, listed);
   for (const { uri, digest, size } of listed.resources) {
@@ -342,9 +377,7 @@ test("Claude gets every file of a skill, with the size and digest announced", as
     assert.equal(bytes.length, size, uri);
     assert.equal(`sha256:${sha(bytes)}`, digest, uri);
   }
-  assert.ok(
-    listed.resources.some((r: any) => r.uri === "skill://full/a%20b/100%25%20[x]%23%3F.txt"),
-  );
+  assert.ok(listed.resources.some((r) => r.uri === "skill://full/a%20b/100%25%20[x]%23%3F.txt"));
   assert.ok((await call("resources/read", { uri: "skill://full/nothing.txt" })).error);
   const stranger = await token(f, other, "Claude");
   assert.ok(
@@ -370,7 +403,9 @@ test("the native list stays under the 512 KB Claude reads", async (t) => {
   assert.equal(JSON.parse(answer).result.skills[0].frontmatter.name, "skill-upkeep");
   assert.ok(JSON.parse(answer).result.skills.length > 3);
   // The oldest skill still fits after larger ones that do not.
-  assert.ok(JSON.parse(answer).result.skills.some((s: any) => s.frontmatter.name === "small"));
+  assert.ok(
+    JSON.parse(answer).result.skills.some((s: NativeSkill) => s.frontmatter.name === "small"),
+  );
 });
 
 test("a restore is refused when the skill is deleted at the same time", async (t) => {
@@ -400,7 +435,9 @@ test("a restore is refused when the skill is deleted at the same time", async (t
         };
       },
     } as unknown as D1Database;
-    const { id } = (await f.DB.prepare("SELECT id FROM user").first<{ id: string }>())!;
+    const row = await f.DB.prepare("SELECT id FROM user").first<{ id: string }>();
+    assert.ok(row);
+    const { id } = row;
     await assert.rejects(restoreSkill({ ...f.env, DB }, id, "a", 1), { status: 404 });
     assert.equal((await f.get("/api/export")).status, 200);
     assert.equal((await f.get("/api/skills/a")).status, recreated ? 200 : 404);
@@ -415,7 +452,8 @@ test("the other AIs read the files with a tool, or fetch the folder with a link"
   await f.save("full", { ...FOLDER, "long.txt": long });
   const { access_token } = await token(f, f.cookie, "ChatGPT");
   const tool = async (name: string, args: Record<string, unknown>, access = access_token) =>
-    ((await (await rpc(f, access, "tools/call", { name, arguments: args })).json()) as any).result;
+    ((await (await rpc(f, access, "tools/call", { name, arguments: args })).json()) as RpcResult)
+      .result;
   const skill = await tool("get_skill", { name: "full" });
   assert.equal(skill.structuredContent.skill.files.length, 6);
   assert.match(skill.content[0].text, /scripts\/check\.py \(\d+ bytes\)[\s\S]*get_skill_files/);
@@ -426,8 +464,9 @@ test("the other AIs read the files with a tool, or fetch the folder with a link"
   let read = "",
     offset: number | undefined = 0;
   while (offset !== undefined) {
-    const page: any = (await tool("get_skill_files", { name: "full", path: "long.txt", offset }))
-      .structuredContent;
+    const page: { text: string; nextOffset?: number } = (
+      await tool("get_skill_files", { name: "full", path: "long.txt", offset })
+    ).structuredContent;
     assert.ok(page.text.length <= 30_000);
     assert.doesNotMatch(page.text, /\p{Surrogate}/u);
     read += page.text;
@@ -444,7 +483,9 @@ test("the other AIs read the files with a tool, or fetch the folder with a link"
   const path = zip.slice(origin.length);
   const entries = readZip(await bytesOf(await f.get(path, "")));
   assert.equal(entries.length, 7);
-  const [payload, mac] = path.split("/").at(-1)!.split(".");
+  const last = path.split("/").at(-1);
+  assert.ok(last);
+  const [payload, mac] = last.split(".");
   const [user, name, version, expires] = JSON.parse(Buffer.from(payload, "base64url").toString());
   const forge = (value: unknown[]) =>
     `/api/download/${Buffer.from(JSON.stringify(value)).toString("base64url")}.${mac}`;

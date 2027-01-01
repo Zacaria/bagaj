@@ -35,7 +35,8 @@ test("blind checks across MCP and web", async (t) => {
     a = await f.account("check-a@example.test"),
     b = await f.account("check-b@example.test");
   const user = async (cookie: string) =>
-    ((await (await f.call("/api/me", "GET", undefined, cookie)).json()) as any).user.id;
+    ((await (await f.call("/api/me", "GET", undefined, cookie)).json()) as { user: { id: string } })
+      .user.id;
   const connect = async (id: string) => {
     const server = makeServer(f.env, id, "claude"),
       client = new Client({ name: "test", version: "1" });
@@ -61,15 +62,21 @@ test("blind checks across MCP and web", async (t) => {
   assert.match(JSON.stringify((await call({ step: "verdict", check: "x" })).content), /choice/);
   assert.equal((await call({ step: "start", alreadyRead: false, text: "private" })).isError, true);
   assert.equal(
-    ((await call({ step: "start", alreadyRead: true })).structuredContent as any).started,
+    ((await call({ step: "start", alreadyRead: true })).structuredContent as { started: boolean })
+      .started,
     false,
   );
-  assert.equal((await f.DB.prepare("SELECT COUNT(*) n FROM skill_checks").first<any>())!.n, 0);
+  const count = await f.DB.prepare("SELECT COUNT(*) n FROM skill_checks").first<{ n: number }>();
+  assert.ok(count);
+  assert.equal(count.n, 0);
   assert.equal((await f.call(api, "GET", undefined, b)).status, 404);
   assert.equal((await other({ step: "start", alreadyRead: false })).isError, true);
   await f.call("/api/skills/alpha", "PUT", { content: text("other") }, b);
   const start = async () =>
-    (await call({ step: "start", alreadyRead: false })).structuredContent as any;
+    (await call({ step: "start", alreadyRead: false })).structuredContent as {
+      started: boolean;
+      check: string;
+    };
   const first = await start();
   assert.equal(first.started, true);
   assert.equal("order" in first, false);
@@ -86,7 +93,12 @@ test("blind checks across MCP and web", async (t) => {
     /replaced by a newer one/,
   );
   const read = async (check: string) =>
-    (await call({ step: "read", check, resultWithout })).structuredContent as any;
+    (await call({ step: "read", check, resultWithout })).structuredContent as {
+      order: { A: string; B: string };
+      skill: { version: number };
+      state: unknown;
+      next: string;
+    };
   const r = await read(replacement.check);
   assert.deepEqual((await read(replacement.check)).order, r.order);
   assert.equal(r.skill.version, 1);
@@ -94,7 +106,7 @@ test("blind checks across MCP and web", async (t) => {
   assert.equal((await read(replacement.check)).skill.version, 1);
   const letter = r.order.A === "with the skill" ? "A" : "B";
   const verdict = (await call({ step: "verdict", check: replacement.check, choice: letter }))
-    .structuredContent as any;
+    .structuredContent as { recorded: string; standing: { version: number }; url: string };
   assert.equal(verdict.recorded, "helps");
   assert.equal(verdict.standing.version, 1);
   assert.equal(verdict.url, `${origin}/skills/alpha?tab=checks`);
@@ -102,7 +114,10 @@ test("blind checks across MCP and web", async (t) => {
     (await call({ step: "verdict", check: replacement.check, choice: letter })).isError,
     true,
   );
-  const current = (await (await f.call(api, "GET", undefined, a)).json()) as any;
+  const current = (await (await f.call(api, "GET", undefined, a)).json()) as {
+    current: { status: string };
+    checks: { version: number }[];
+  };
   assert.equal(current.current.status, "not_checked");
   assert.equal(current.checks[0].version, 1);
   for (const [forced, choice, expected] of [
@@ -117,17 +132,27 @@ test("blind checks across MCP and web", async (t) => {
       .run();
     const got = await read(s.check);
     assert.equal(got.order[forced ? "A" : "B"], "with the skill");
-    const v = (await call({ step: "verdict", check: s.check, choice })).structuredContent as any;
+    const v = (await call({ step: "verdict", check: s.check, choice })).structuredContent as {
+      recorded: string;
+      standing: { version: number };
+      url: string;
+    };
     assert.equal(v.recorded, expected);
   }
-  assert.equal(((await (await f.call(api, "GET", undefined, b)).json()) as any).checks.length, 0);
+  assert.equal(
+    ((await (await f.call(api, "GET", undefined, b)).json()) as { checks: unknown[] }).checks
+      .length,
+    0,
+  );
   await f.call("/api/skills/alpha", "PUT", { content: text("## State\nKeep progress") }, a);
   await f.call("/api/skills/alpha/state", "PUT", { content: "progress", revision: 0 }, a);
   const withState = await start();
   const stateRead = await read(withState.check);
   assert.deepEqual(stateRead.state, { content: "progress" });
   assert.match(stateRead.next, /do not call save_state/);
-  const columns = (await f.DB.prepare("PRAGMA table_info(skill_checks)").all<any>()).results;
+  const columns = (
+    await f.DB.prepare("PRAGMA table_info(skill_checks)").all<{ type: string; name: string }>()
+  ).results;
   assert.deepEqual(
     columns
       .filter((c) => c.type.toUpperCase() === "TEXT")
@@ -138,5 +163,9 @@ test("blind checks across MCP and web", async (t) => {
   const rows = (await f.DB.prepare("SELECT * FROM skill_checks").all()).results;
   assert.equal(JSON.stringify(rows).includes(resultWithout), false);
   await f.call("/api/skills/alpha", "DELETE", undefined, a);
-  assert.equal((await f.DB.prepare("SELECT COUNT(*) n FROM skill_checks").first<any>())!.n, 0);
+  const finalCount = await f.DB.prepare("SELECT COUNT(*) n FROM skill_checks").first<{
+    n: number;
+  }>();
+  assert.ok(finalCount);
+  assert.equal(finalCount.n, 0);
 });

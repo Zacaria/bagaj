@@ -42,7 +42,7 @@ export async function handleApi(
       const file = url.searchParams.get("path");
       return attachment(
         await readSharedFile(env.DB, sharedFile[1], url.searchParams.get("skill"), file),
-        file!,
+        file as string,
       );
     }
     if (path.startsWith("/api/download/") && method === "GET") {

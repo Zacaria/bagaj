@@ -8,7 +8,7 @@ export function homeRedirect(signedIn: boolean, search: string, selfHosted = fal
   return safeNext(next);
 }
 export function safeNext(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")
+  return next?.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")
     ? next
     : "/skills";
 }
