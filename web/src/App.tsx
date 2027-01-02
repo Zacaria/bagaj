@@ -486,7 +486,7 @@ function Skills() {
               {exporting ? "Preparing…" : "Export all"}
             </Button>
           )}
-          <Link to="/skills/new" className="button button-primary">
+          <Link to="/skills/create/new" className="button button-primary">
             <Plus size={16} /> New skill
           </Link>
         </div>
@@ -1975,7 +1975,7 @@ export function App() {
           }
         />
         <Route
-          path="/skills/new"
+          path="/skills/create/new"
           element={
             <Shell>
               <NewSkill />
