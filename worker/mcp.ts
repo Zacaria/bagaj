@@ -444,10 +444,24 @@ export function makeServer(env: Env, userId: string, tool = "other", hasProjectS
             return { test: t.number, situation: t.situation, expected: t.expected };
           });
         const passed = results.length - failed.length;
+        const missing = tests
+          .filter((t) => !results.some((r) => r.test === t.number))
+          .map((t) => t.number);
         const url = `${env.APP_ORIGIN}/skills/${encodeURIComponent(name)}?tab=checks`;
         const message = failed.length
           ? `v${version}: ${failed.length} of ${results.length} tests failed: ${failed.map((t) => `test ${t.test} (${t.situation} Expected: ${t.expected})`).join("; ")}. Write your complete answer now, without reading earlier versions: this result and the current text are enough. Tell the user which corrected mistake can come back, with this link: ${url} When the skill lost or weakened the rule, quote the exact change that brings it back and ask whether to save it. When the user has changed their mind since, the test is out of date: they can delete it on that page. Do not change the skill before they answer.`
           : `v${version}: ${results.length === 1 ? "the test passed" : `all ${results.length} tests passed`}. Tell the user in one sentence, with this link: ${url}`;
+        if (missing.length) {
+          const summary = `v${version}: ${passed} passed, ${failed.length} failed. No results recorded in this call for tests: ${missing.join(", ")}.`;
+          return result({
+            version,
+            passed,
+            failed,
+            url,
+            missing,
+            message: `${summary} Tell the user this replay was incomplete, with this link: ${url}`,
+          });
+        }
         return result({ version, passed, failed, url, message });
       } catch (e) {
         return {

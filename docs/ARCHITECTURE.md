@@ -428,7 +428,7 @@ A lasting correction becomes a test, so that a corrected mistake does not come b
 | --- | --- | --- |
 | `start` | | the skill's text, its version and the situations, without the expected results |
 | `compare` | one answer per test, from the skill's text only | the expected results |
-| `record` | passed or failed per test, and the version | the count, the failed tests and the link |
+| `record` | passed or failed per test, and the version | the count, the failed tests and the link. Partial replays also list the missing test numbers and are reported as incomplete. |
 
 3. **Shown on the Checks tab**: passed, failed or not replayed on the current version, with the results of earlier versions. A failed test also shows next to the skill's name.
 

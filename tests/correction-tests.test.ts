@@ -95,6 +95,17 @@ test("corrections are replayed without storing answers", async (t) => {
   ).json()) as Checks;
   assert.equal(newChecks.tests[0].results[0].version, 1);
   assert.equal(newChecks.tests[1].results.length, 0);
+  const partial = (
+    await call("skill_test", {
+      step: "record",
+      name: "alpha",
+      version: 1,
+      results: [{ test: 1, passed: true }],
+    })
+  ).structuredContent as { missing: number[]; message: string };
+  assert.deepEqual(partial.missing, [2]);
+  assert.match(partial.message, /incomplete/);
+  assert.doesNotMatch(partial.message, /the test passed|all .* tests passed/);
   assert.equal(
     (
       await call("skill_test", {
